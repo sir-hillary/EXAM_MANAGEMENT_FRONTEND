@@ -27,6 +27,39 @@ const schema = z
     path: ["new_password"],
   });
 
+const PasswordInput = ({
+  field,
+  show,
+  onToggle,
+  placeholder,
+  label,
+  error,
+}) => (
+  <div>
+    <label htmlFor={field.name} className="block text-xs font-medium text-gray-600 mb-1">
+      {label}
+    </label>
+    <div className="relative">
+      <input
+        id={field.name}
+        type={show ? "text" : "password"}
+        placeholder={placeholder}
+        className="input-field pr-9"
+        {...field}
+      />
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={show ? `Hide ${label}` : `Show ${label}`}
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+      >
+        {show ? <EyeOff size={15} /> : <Eye size={15} />}
+      </button>
+    </div>
+    {error && <p className="mt-1 text-xs text-red-600">{error.message}</p>}
+  </div>
+);
+
 export const ChangePasswordModal = ({ isOpen, onClose }) => {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
@@ -53,37 +86,6 @@ export const ChangePasswordModal = ({ isOpen, onClose }) => {
       toast.error(err.message || "Failed to update password");
     }
   };
-
-  const PasswordInput = ({
-    field,
-    show,
-    onToggle,
-    placeholder,
-    label,
-    error,
-  }) => (
-    <div>
-      <label className="block text-xs font-medium text-gray-600 mb-1">
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          type={show ? "text" : "password"}
-          placeholder={placeholder}
-          className="input-field pr-9"
-          {...field}
-        />
-        <button
-          type="button"
-          onClick={onToggle}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-        >
-          {show ? <EyeOff size={15} /> : <Eye size={15} />}
-        </button>
-      </div>
-      {error && <p className="mt-1 text-xs text-red-600">{error.message}</p>}
-    </div>
-  );
 
   return (
     <Modal

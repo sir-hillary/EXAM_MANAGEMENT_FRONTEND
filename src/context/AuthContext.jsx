@@ -2,19 +2,20 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authApi } from '../api';
+import { useQueryClient } from '@tanstack/react-query';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   // On app load, if a token exists, validate it against /auth/me
   useEffect(() => {
     const token = localStorage.getItem('token');
-    const storedUser = localStorage.getItem('user');
-
-    if (!token || !storedUser) {
+    if (!token) {
+      localStorage.removeItem('user');
       setIsLoading(false);
       return;
     }
@@ -23,6 +24,7 @@ export const AuthProvider = ({ children }) => {
       .getMe()
       .then((res) => {
         setUser(res.data);
+        localStorage.setItem('user', JSON.stringify(res.data));
       })
       .catch(() => {
         localStorage.removeItem('token');
@@ -34,6 +36,7 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const res = await authApi.login({ email, password });
+    queryClient.clear();
     localStorage.setItem('token', res.token);
     localStorage.setItem('user', JSON.stringify(res.data));
     setUser(res.data);
@@ -41,6 +44,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    queryClient.clear();
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
@@ -51,6 +55,7 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!user,
     isLoading,
     role: user?.role ?? null,
+    roles: Array.isArray(user?.roles) ? user.roles : user?.role ? [user.role] : [],
     login,
     logout,
   };

@@ -10,27 +10,19 @@ import Dashboard from "./pages/Dashboard";
 import Unauthorized from "./pages/Unauthorized";
 import NotFound from "./pages/NotFound";
 
-import Classes from "./pages/classes/Classes";
-import ClassPerformance from "./pages/classes/ClassPerformance";
-import ClassTimetable from "./pages/classes/ClassesTimetable";
-
-import Subjects from "./pages/subjects/Subjects";
-import Students from "./pages/students/Students";
-import Teachers from "./pages/teachers/Teachers";
-import Assignments from "./pages/assignments/Assignments";
-
-import Exams from "./pages/exams/Exams";
-import ExamFeeManager from "./pages/examFees/ExamFeeManager";
-
-import ExamPicker from "./pages/results/ExamPicker";
-import MarkEntry from "./pages/results/MarkEntry";
-import ExamSummary from "./pages/results/ExamSummary";
-
-import ReportCard from "./pages/reportCard/ReportCard";
-import TermReportCard from "./pages/reportCard/TermReportCard";
-import BulkReportCardDownload from "./pages/reportCard/BulkReportCardDownload";
-
-import BannerManagement from "./pages/admin/BannerManagement";
+import ResultReview from "./features/results/ResultReview";
+import LearnerResults from "./features/results/LearnerResults";
+import AcademicAdmin from "./features/academic/AcademicAdmin";
+import TeachingManagement from "./features/teaching/TeachingManagement";
+import ExaminationManagement from "./features/examinations/ExaminationManagement";
+import ExaminationDetail from "./features/examinations/ExaminationDetail";
+import AssessmentWorkspace from "./features/assessments/AssessmentWorkspace";
+import PaperAssessment from "./features/assessments/PaperAssessment";
+import AssessmentManagement from "./features/assessments/AssessmentManagement";
+import Attendance from "./features/attendance/Attendance";
+import Communications from "./features/communications/Communications";
+import NotificationInbox from "./features/communications/NotificationInbox";
+import SchedulingPage from "./features/scheduling/SchedulingPage";
 
 const App = () => {
   return (
@@ -49,154 +41,47 @@ const App = () => {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>
 
-              {/* Dashboard — all authenticated users */}
-              <Route
-                path="/dashboard"
-                element={<Dashboard />}
-              />
-
-              {/* ───────────────────────────────────────────────────────
-                  Academic management
-                  Admin + Teacher
-              ─────────────────────────────────────────────────────── */}
-              <Route
-                element={
-                  <ProtectedRoute
-                    allowedRoles={["admin", "teacher"]}
-                  />
-                }
-              >
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route element={<ProtectedRoute allowedRoles={["learner", "LEARNER", "parent", "PARENT", "guardian", "GUARDIAN", "PARENT/GUARDIAN"]} />}>
+                <Route path="/my-results" element={<LearnerResults />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={["admin", "SCHOOL_ADMIN", "teacher", "TEACHER"]} />}>
+                <Route path="/result-review" element={<ResultReview />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={["teacher", "TEACHER"]} />}>
+                <Route path="/assessments" element={<AssessmentWorkspace />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={["admin", "SCHOOL_ADMIN", "teacher", "TEACHER"]} />}>
+                <Route path="/scheduling" element={<SchedulingPage />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={["admin", "SCHOOL_ADMIN", "teacher", "TEACHER", "learner", "LEARNER", "parent", "PARENT", "guardian", "GUARDIAN", "PARENT/GUARDIAN"]} />}>
+                <Route path="/attendance" element={<Attendance />} />
+                <Route path="/communications" element={<Communications />} />
+                <Route path="/notifications" element={<NotificationInbox />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={["teacher", "TEACHER", "admin", "SCHOOL_ADMIN"]} />}>
                 <Route
-                  path="/classes"
-                  element={<Classes />}
-                />
-
-                <Route
-                  path="/classes/:classId/timetable"
-                  element={<ClassTimetable />}
-                />
-
-                <Route
-                  path="/classes/:classId/performance"
-                  element={<ClassPerformance />}
-                />
-
-                <Route
-                  path="/subjects"
-                  element={<Subjects />}
-                />
-
-                <Route
-                  path="/students"
-                  element={<Students />}
-                />
-
-                <Route
-                  path="/exams"
-                  element={<Exams />}
-                />
-
-                <Route
-                  path="/exam-fees/:examId"
-                  element={<ExamFeeManager />}
+                  path="/assessments/examinations/:examinationId/classes/:classId/subjects/:subjectId/papers/:paperId"
+                  element={<PaperAssessment />}
                 />
               </Route>
 
-              {/* ───────────────────────────────────────────────────────
-                  Teacher management
-                  Admin only
-              ─────────────────────────────────────────────────────── */}
               <Route
-                element={
-                  <ProtectedRoute
-                    allowedRoles={["admin"]}
-                  />
-                }
+                element={<ProtectedRoute allowedRoles={["admin", "SCHOOL_ADMIN"]} />}
               >
-                <Route
-                  path="/teachers"
-                  element={<Teachers />}
-                />
-
-                <Route
-                  path="/assignments"
-                  element={<Assignments />}
-                />
-              </Route>
-
-              {/* ───────────────────────────────────────────────────────
-                  Results management
-                  Admin + Teacher
-              ─────────────────────────────────────────────────────── */}
-              <Route
-                element={
-                  <ProtectedRoute
-                    allowedRoles={["admin", "teacher"]}
-                  />
-                }
-              >
-                <Route
-                  path="/results"
-                  element={<ExamPicker />}
-                />
-
-                <Route
-                  path="/results/entry/:examId"
-                  element={<MarkEntry />}
-                />
-
-                <Route
-                  path="/results/summary/:examId"
-                  element={<ExamSummary />}
-                />
-
-                <Route
-                  path="/bulk-report-cards"
-                  element={<BulkReportCardDownload />}
-                />
-              </Route>
-
-              {/* ───────────────────────────────────────────────────────
-                  Report cards
-                  Admin + Teacher + Student
-              ─────────────────────────────────────────────────────── */}
-              <Route
-                element={
-                  <ProtectedRoute
-                    allowedRoles={[
-                      "admin",
-                      "teacher",
-                      "student",
-                    ]}
-                  />
-                }
-              >
-                <Route
-                  path="/report-card"
-                  element={<ReportCard />}
-                />
-
-                <Route
-                  path="/term-report-card"
-                  element={<TermReportCard />}
-                />
-              </Route>
-
-              {/* ───────────────────────────────────────────────────────
-                  Administration
-                  Admin only
-              ─────────────────────────────────────────────────────── */}
-              <Route
-                element={
-                  <ProtectedRoute
-                    allowedRoles={["admin"]}
-                  />
-                }
-              >
-                <Route
-                  path="/banners"
-                  element={<BannerManagement />}
-                />
+                <Route path="/academic-admin" element={<AcademicAdmin />} />
+                <Route path="/teaching" element={<TeachingManagement />} />
+                <Route path="/examinations" element={<ExaminationManagement />} />
+                <Route path="/examinations/:examinationId" element={<ExaminationDetail />} />
+                <Route path="/teaching/teachers" element={<TeachingManagement initialSection="teachers" />} />
+                <Route path="/teaching/subjects" element={<TeachingManagement initialSection="subjects" />} />
+                <Route path="/teaching/offerings" element={<TeachingManagement initialSection="offerings" />} />
+                <Route path="/teachers" element={<Navigate to="/teaching/teachers" replace />} />
+                <Route path="/subjects" element={<Navigate to="/teaching/subjects" replace />} />
+                <Route path="/assignments" element={<Navigate to="/teaching/offerings" replace />} />
+                <Route path="/assessment-management" element={<AssessmentManagement />} />
+                <Route path="/classes" element={<Navigate to="/academic-admin" replace />} />
+                <Route path="/students" element={<Navigate to="/academic-admin" replace />} />
               </Route>
             </Route>
           </Route>

@@ -1,35 +1,38 @@
-import { useState, useRef, useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useContext, useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Menu, ChevronDown, LogOut, KeyRound,
-  GraduationCap, Shield, UserCircle,
+  GraduationCap, Shield, UserCircle, Bell,
 } from "lucide-react";
+import { QueryClientContext, useQuery } from "@tanstack/react-query";
+import { communicationsApi } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { ChangePasswordModal } from "../ui/ChangePasswordModal";
 
 // ── Route label map — covers all existing + new routes ───────────────────────
 const ROUTE_LABELS = {
   "/dashboard":        "Dashboard",
-  "/classes":          "Classes",
-  "/teachers":         "Teachers",
-  "/students":         "Students",
-  "/subjects":         "Subjects",
-  "/assignments":      "Assignments",
-  "/exams":            "Exams",
-  "/results":          "Results",
-  "/report-card":      "Report Card",
-  "/term-report-card": "Term Report Card",
-  "/bulk-report-cards":"Bulk Download",
-  "/banners":          "Login Banners",
-  "/exam-fees":        "Exam Fees",
-  "/timetable":        "Timetable",
-  "/performance":      "Class Performance",
+  "/academic-admin":   "Academic administration",
+  "/teaching":         "Teaching & staff",
+  "/examinations":     "Examination management",
+  "/teaching/teachers":"Teachers",
+  "/teaching/subjects":"Subjects",
+  "/teaching/offerings":"Offerings & assignments",
+  "/result-review":    "Result review",
+  "/assessments":      "My assessments",
+  "/assessment-management": "Assessment management",
+  "/my-results":       "My results",
+  "/attendance":       "Attendance",
+  "/communications":  "Communications",
+  "/notifications":    "Notifications",
+  "/scheduling":       "Scheduling",
 };
 
 // Derive a readable page label from the current pathname
 const getPageLabel = (pathname) => {
   // Exact match first
   if (ROUTE_LABELS[pathname]) return ROUTE_LABELS[pathname];
+  if (pathname.startsWith("/assessments/examinations/")) return "Paper assessment";
 
   // Segment match — handles /classes/:id/timetable, /exam-fees/:id etc.
   const segments = pathname.split("/").filter(Boolean);
@@ -47,45 +50,53 @@ const getPageLabel = (pathname) => {
   return "Dashboard";
 };
 
-// ── Designation config — matches the teachers.designation values ──────────────
-const DESIGNATION_CONFIG = {
-  superadmin: {
-    label: "Super Admin",
-    bg:    "#f5f3ff",
-    color: "#7c3aed",
-  },
-  headteacher: {
-    label: "Head Teacher",
-    bg:    "#fef3c7",
-    color: "#b45309",
-  },
-  deputy_headteacher: {
-    label: "Deputy HT",
-    bg:    "#e0f2fe",
-    color: "#0369a1",
-  },
+const ROLE_CONFIG = {
   admin: {
     label: "Administrator",
-    bg:    "#fce7f3",
+    bg: "#fce7f3",
+    color: "#9d174d",
+  },
+  SCHOOL_ADMIN: {
+    label: "Administrator",
+    bg: "#fce7f3",
     color: "#9d174d",
   },
   teacher: {
     label: "Teacher",
-    bg:    "#f0fdf4",
+    bg: "#f0fdf4",
     color: "#15803d",
   },
-  student: {
-    label: "Student",
-    bg:    "#eff6ff",
+  TEACHER: {
+    label: "Teacher",
+    bg: "#f0fdf4",
+    color: "#15803d",
+  },
+  learner: {
+    label: "Learner",
+    bg: "#eff6ff",
     color: "#1d4ed8",
+  },
+  LEARNER: {
+    label: "Learner",
+    bg: "#eff6ff",
+    color: "#1d4ed8",
+  },
+  parent: {
+    label: "Parent/guardian",
+    bg: "#f0fdfa",
+    color: "#0f766e",
+  },
+  "PARENT/GUARDIAN": {
+    label: "Parent/guardian",
+    bg: "#f0fdfa",
+    color: "#0f766e",
   },
 };
 
-// Resolve which badge to show — designation wins over generic role
 const resolveBadge = (user) => {
-  const key = user?.designation || user?.role || "user";
+  const key = user?.role || "user";
   return (
-    DESIGNATION_CONFIG[key] || {
+    ROLE_CONFIG[key] || {
       label: key.charAt(0).toUpperCase() + key.slice(1),
       bg:    "#f1f5f9",
       color: "#475569",
@@ -110,9 +121,37 @@ const shortName = (user) => {
   return user?.email?.split("@")[0] ?? "";
 };
 
+function NotificationBellInner() {
+  const unreadQuery = useQuery({
+    queryKey: ["communications", "unread-count"],
+    queryFn: () => communicationsApi.unreadCount(),
+  });
+  const unreadCount = unreadQuery.data?.data?.unread_count ?? 0;
+  return (
+    <Link
+      to="/notifications"
+      aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
+      className="relative flex min-h-9 min-w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-navy-900 transition-colors"
+    >
+      <Bell size={18} aria-hidden="true" />
+      {unreadCount > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1 py-px text-[10px] font-bold text-white">
+          {unreadCount > 99 ? "99+" : unreadCount}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function NotificationBell({ enabled }) {
+  const queryClient = useContext(QueryClientContext);
+  if (!queryClient || !enabled) return null;
+  return <NotificationBellInner />;
+}
+
 // ── Navbar ────────────────────────────────────────────────────────────────────
-const Navbar = ({ onMenuClick }) => {
-  const { user, logout }     = useAuth();
+const Navbar = ({ onMenuClick, sidebarOpen = false }) => {
+  const { user, role, roles = [], logout } = useAuth();
   const navigate             = useNavigate();
   const location             = useLocation();
 
@@ -120,6 +159,7 @@ const Navbar = ({ onMenuClick }) => {
   const [changePasswordOpen,  setChangePasswordOpen]  = useState(false);
 
   const dropdownRef = useRef(null);
+  const triggerRef = useRef(null);
   const pageLabel   = getPageLabel(location.pathname);
   const badge       = resolveBadge(user);
   const avatarInit  = initials(user);
@@ -137,6 +177,18 @@ const Navbar = ({ onMenuClick }) => {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  useEffect(() => {
+    if (!dropdownOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setDropdownLocationKey(null);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [dropdownOpen]);
+
   const handleLogout = () => {
     setDropdownLocationKey(null);
     logout();
@@ -150,46 +202,51 @@ const Navbar = ({ onMenuClick }) => {
 
   return (
     <>
-      <header className="h-14 bg-white border-b border-gray-200 sticky top-0 z-10 flex items-center justify-between px-4 sm:px-5">
+      <header className="h-14 bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40 flex items-center justify-between px-4 sm:px-5">
 
         {/* ── Left: hamburger (mobile) + breadcrumb ──────────────── */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             onClick={onMenuClick}
-            className="md:hidden flex items-center justify-center w-8 h-8 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors shrink-0"
+            className="md:hidden flex items-center justify-center min-h-9 min-w-9 rounded-lg text-slate-600 hover:text-navy-900 hover:bg-slate-100 transition-colors shrink-0"
             aria-label="Open sidebar"
+            aria-expanded={sidebarOpen}
+            aria-controls="app-sidebar"
           >
             <Menu size={18} />
           </button>
 
           {/* Breadcrumb — hidden on very small screens */}
-          <div className="hidden sm:flex items-center gap-1.5 min-w-0">
+          <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 min-w-0">
             <span className="text-xs text-gray-400 shrink-0">MOA</span>
-            <span className="text-gray-300 text-xs shrink-0">/</span>
-            <span className="text-sm font-semibold text-gray-900 truncate">
+            <span aria-hidden="true" className="text-gray-300 text-xs shrink-0">/</span>
+            <span aria-current="page" className="text-sm font-semibold text-navy-950 truncate">
               {pageLabel}
             </span>
-          </div>
+          </nav>
 
           {/* Mobile: just the page name */}
-          <span className="sm:hidden text-sm font-semibold text-gray-900 truncate">
+          <span className="sm:hidden text-sm font-semibold text-navy-950 truncate">
             {pageLabel}
           </span>
         </div>
 
-        {/* ── Right: user chip ────────────────────────────────────── */}
+        {/* ── Right: notifications shortcut + user chip ─────────── */}
+        <div className="flex shrink-0 items-center gap-1.5">
+        <NotificationBell
+          enabled={!roles.some((value) => ["admin", "SCHOOL_ADMIN"].includes(value)) && role !== "admin" && role !== "SCHOOL_ADMIN"}
+        />
         <div className="relative shrink-0" ref={dropdownRef}>
           <button
+            ref={triggerRef}
             onClick={() => setDropdownLocationKey(dropdownOpen ? null : location.key)}
+            aria-haspopup="menu"
             className="flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-full border border-gray-200 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 transition-colors"
             aria-label="User menu"
             aria-expanded={dropdownOpen}
           >
             {/* Avatar circle */}
-            <div
-              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-              style={{ background: "#1a2744", color: "#c9a84c" }}
-            >
+            <div className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 bg-navy-800 text-gold">
               {avatarInit}
             </div>
 
@@ -216,18 +273,12 @@ const Navbar = ({ onMenuClick }) => {
 
           {/* ── Dropdown ──────────────────────────────────────────── */}
           {dropdownOpen && (
-            <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-2xl shadow-lg overflow-hidden z-50">
+            <div role="menu" aria-label="Account" className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden z-50">
 
               {/* User info header */}
-              <div
-                className="px-4 py-3 border-b border-gray-100"
-                style={{ background: "linear-gradient(135deg, #f8fafc, #fff)" }}
-              >
+              <div className="px-4 py-3 border-b border-slate-100 bg-slate-50">
                 <div className="flex items-center gap-2.5">
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0"
-                    style={{ background: "#1a2744", color: "#c9a84c" }}
-                  >
+                  <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 bg-navy-800 text-gold">
                     {avatarInit}
                   </div>
                   <div className="min-w-0">
@@ -245,9 +296,9 @@ const Navbar = ({ onMenuClick }) => {
                     style={{ background: badge.bg, color: badge.color }}
                   >
                     {/* Icon per role */}
-                    {user?.role === "admin" || user?.designation === "superadmin" || user?.designation === "headteacher"
+                    {roles.includes("admin") || roles.includes("SCHOOL_ADMIN")
                       ? <Shield size={11} />
-                      : user?.role === "teacher"
+                      : roles.includes("teacher") || roles.includes("TEACHER")
                       ? <GraduationCap size={11} />
                       : <UserCircle size={11} />
                     }
@@ -259,6 +310,8 @@ const Navbar = ({ onMenuClick }) => {
               {/* Actions */}
               <div className="py-1.5">
                 <button
+                  type="button"
+                  role="menuitem"
                   onClick={handleChangePassword}
                   className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors text-left"
                 >
@@ -270,6 +323,8 @@ const Navbar = ({ onMenuClick }) => {
               {/* Divider + logout */}
               <div className="border-t border-gray-100 py-1.5">
                 <button
+                  type="button"
+                  role="menuitem"
                   onClick={handleLogout}
                   className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors text-left"
                 >
@@ -279,6 +334,7 @@ const Navbar = ({ onMenuClick }) => {
               </div>
             </div>
           )}
+        </div>
         </div>
       </header>
 
