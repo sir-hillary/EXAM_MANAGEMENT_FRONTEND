@@ -201,3 +201,37 @@ test("scheduling wrapper uses exact backend paths, cleans params and unwraps", a
   assert.deepEqual(calls[1].params, { page: 2, class_id: "cls-1" });
   assert.deepEqual(calls[5].params, { paper_id: "paper-1" });
 });
+
+test("conflicts and examination session details expose the record inside the response body", async () => {
+  const original = client.get;
+  const conflicts = { teacher_conflicts: [{ entry_id: "entry-1", other_timetable_id: "tt-2" }] };
+  const session = { id: "ses-1", status: "PUBLISHED" };
+  try {
+    client.get = async () => ({ data: { data: conflicts } });
+    assert.deepEqual(await schedulingApi.timetableConflicts("tt-1"), conflicts);
+    client.get = async () => ({ data: { data: session } });
+    assert.deepEqual(await schedulingApi.session(session.id), session);
+  } finally {
+    client.get = original;
+  }
+});
+
+test("builder gestures coalesce repeated edits and never partially paint a range with missing times", async () => {
+  const { applyStroke, operationsFor, periodTimes } = await import("../src/features/scheduling/timetableDraft.js");
+  const original = new Map();
+  const start = { day_of_week: 1, period: 1 };
+  const end = { day_of_week: 5, period: 2 };
+  const times = periodTimes([
+    { period: 1, start_time: "08:00", end_time: "08:40" },
+    { period: 2, start_time: "08:45", end_time: "09:25" },
+    { period: 2, start_time: "09:00", end_time: "09:40" },
+  ]);
+  const options = { times, mode: "paint", venue: "", brush: { teacher_id: "teacher", class_subject_allocation_id: "math" } };
+  assert.throws(() => applyStroke(original, start, end, options), /period 2/);
+  assert.equal(original.size, 0);
+  times[2] = { start_time: "08:45", end_time: "09:25" };
+  const painted = applyStroke(original, end, start, options);
+  const repeated = applyStroke(painted, start, end, options);
+  assert.equal(operationsFor(original, repeated).length, 10);
+  assert.deepEqual(operationsFor(original, applyStroke(repeated, start, end, { mode: "erase" })), []);
+});

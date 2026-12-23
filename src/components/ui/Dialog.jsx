@@ -27,12 +27,18 @@ export default function Dialog({
   busy = false,
   isOpen,
   maxWidth,
+  fullscreen = false,
+  headerAction,
   width = "2xl",
 }) {
   const ref = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
   const widthClass = WIDTH_CLASSES[maxWidth] ?? WIDTH_CLASSES[width] ?? WIDTH_CLASSES.lg;
+
+  const dimensions = fullscreen
+    ? "h-dvh w-screen max-h-none max-w-none rounded-none"
+    : `${widthClass} max-h-[90vh] rounded-xl`;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -72,9 +78,10 @@ export default function Dialog({
         // clicks target descendants and must not close.
         if (event.target === ref.current && !busy) onClose?.();
       }}
-      className={`m-auto ${widthClass} max-h-[90vh] overflow-y-auto rounded-xl p-0 shadow-xl backdrop:bg-black/50`}
+      className={`m-auto ${dimensions} overflow-y-auto p-0 shadow-xl backdrop:bg-black/50`}
     >
-      <div className="border-b border-gray-200 px-5 py-4 sticky top-0 bg-white">
+      <div className={`border-b border-gray-200 px-5 py-4 sticky top-0 bg-white ${headerAction ? "z-20 flow-root" : ""}`}>
+        {headerAction && <div className="float-right ml-2">{headerAction}</div>}
         <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
         {description && (
           <p id={descriptionId} className="mt-1 text-sm text-gray-600">

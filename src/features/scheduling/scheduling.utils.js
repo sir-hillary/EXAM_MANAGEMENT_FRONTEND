@@ -175,8 +175,9 @@ export async function fetchAllPages(loader, { pageSize = 100, maxPages = 10 } = 
 export async function invalidateTimetableQueries(queryClient, timetableId) {
   const tasks = [queryClient.invalidateQueries({ queryKey: ["scheduling", "timetables"] })];
   if (timetableId) {
-    tasks.push(queryClient.invalidateQueries({ queryKey: ["scheduling", "timetable", timetableId] }));
-    tasks.push(queryClient.invalidateQueries({ queryKey: ["scheduling", "conflicts", timetableId] }));
+    for (const resource of ["timetable", "entries", "conflicts", "coverage", "palette"]) {
+      tasks.push(queryClient.invalidateQueries({ queryKey: ["scheduling", resource, timetableId] }));
+    }
   }
   await Promise.all(tasks);
 }

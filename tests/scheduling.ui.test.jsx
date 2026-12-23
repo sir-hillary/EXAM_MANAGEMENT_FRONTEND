@@ -15,7 +15,9 @@ import { useAuth } from "../src/context/AuthContext";
 vi.mock("../src/context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("../src/api/scheduling.api.js", () => ({ schedulingApi: {
   classes: vi.fn(), timetables: vi.fn(), timetable: vi.fn(),
-  timetableEntries: vi.fn(), timetableConflicts: vi.fn(),
+  timetableCoverage: vi.fn(), saveTimetableRequirement: vi.fn(), removeTimetableRequirement: vi.fn(),
+  previewTimetableEntries: vi.fn(), batchTimetableEntries: vi.fn(),
+  timetablePalette: vi.fn(), timetableEntries: vi.fn(), timetableConflicts: vi.fn(),
   sessions: vi.fn(), session: vi.fn(),
   createTimetable: vi.fn(), updateTimetable: vi.fn(), saveTimetableEntry: vi.fn(),
   deleteTimetableEntry: vi.fn(), publishTimetable: vi.fn(), reopenTimetable: vi.fn(),
@@ -60,7 +62,12 @@ const sessionRow = {
   duration_minutes: 120, location: "Hall A", status: "PUBLISHED",
 };
 
+function emptyCoverage(revision) {
+  return { timetable_id: "tt-1", revision, subjects: [], configured_subjects: 0, unsatisfied_subjects: 0, requirements_satisfied: true };
+}
+
 function mockReads({ rosterSource = "SNAPSHOT" } = {}) {
+  schedulingApi.timetablePalette.mockResolvedValue({ offerings: [] });
   schedulingApi.classes.mockResolvedValue(pageOf([
     { id: "class-1", name: "Grade 1A", academic_year_id: "year-1" },
   ]));
@@ -171,6 +178,7 @@ describe("scheduling page for administrators", () => {
     renderScheduling();
 
     await user.click(await screen.findByRole("button", { name: /view timetable for grade 1a/i }));
+    await user.click(await screen.findByRole("button", { name: "List" }));
     expect(await screen.findByText(/Monday · Period 1/)).toBeTruthy();
     expect(screen.getByText(/Mathematics · Tess Teacher/)).toBeTruthy();
     expect(screen.getByText(/08:00 – 09:00/)).toBeTruthy();
@@ -298,7 +306,7 @@ describe("teacher timetable detail is read-only", () => {
     renderScheduling();
 
     await user.click(await screen.findByRole("button", { name: /view timetable for grade 1a/i }));
-    expect(await screen.findByText(/Monday · Period 1/)).toBeTruthy();
+    expect(await screen.findByRole("table", { name: /weekly timetable/i })).toBeTruthy();
     for (const pattern of [/create timetable|edit dates|add entry|publish|reopen|remove/i]) {
       expect(screen.queryByRole("button", { name: pattern })).toBeNull();
     }
@@ -497,7 +505,7 @@ describe("admin timetable management", () => {
     await user.click(confirmButtons[confirmButtons.length - 1]);
 
     expect(await screen.findAllByText(/teacher is already booked/i)).toBeTruthy();
-    expect(screen.getByText(/Monday · Period 1/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /edit monday period 1 entry/i })).toBeTruthy();
   });
 
   it("requires a reason to reopen and submits it exactly", async () => {
@@ -681,5 +689,389 @@ describe("sidebar navigation", () => {
     });
     expect(await screen.findByRole("link", { name: /scheduling/i })).toBeTruthy();
     expect(screen.getByRole("link", { name: /linked learner results/i })).toBeTruthy();
+  });
+});
+
+describe("timetable detail through the scheduling API", () => {
+  it.each([
+    [adminUser, "DRAFT", true],
+    [adminUser, "REOPENED", true],
+    [adminUser, "PUBLISHED", false],
+    [teacherUser, "DRAFT", false],
+  ])("renders $0.role access for $1", async (account, status, editable) => {
+    const { schedulingApi: api } = await vi.importActual("../src/api/scheduling.api.js");
+    const { default: client } = await import("../src/api/client.js");
+    const detail = {
+      id: timetableRow.id, class_id: timetableRow.class_id, class_name: "Grade 4",
+      status, effective_from: "2027-01-05", effective_to: null, entries: [],
+    };
+    const path = `/scheduling/timetables/${detail.id}`;
+    const responses = {
+      [path]: { data: detail },
+      [`${path}/conflicts`]: { data: {
+        timetable_id: detail.id, class_conflicts: [], teacher_conflicts: [], ineffective_assignments: [],
+      } },
+    };
+    const original = client.defaults.adapter;
+    client.defaults.adapter = async (config) => ({
+      config, status: 200, headers: {}, data: JSON.stringify(responses[config.url]),
+    });
+    try {
+      useAuth.mockReturnValue({ user: account, role: account.role, roles: [account.role] });
+      schedulingApi.timetables.mockResolvedValue(pageOf([{ id: detail.id, class_name: detail.class_name }]));
+      schedulingApi.timetable.mockImplementation(api.timetable);
+      schedulingApi.timetableConflicts.mockImplementation(api.timetableConflicts);
+      renderScheduling();
+      await userEvent.setup().click(await screen.findByRole("button", { name: /view timetable for grade 4/i }));
+      const dialog = within(await screen.findByRole("dialog"));
+      expect(await dialog.findByRole("heading", { name: detail.class_name })).toBeTruthy();
+      expect(dialog.getByText(status)).toBeTruthy();
+      expect(dialog.getByText("Effective 2027-01-05 to open-ended")).toBeTruthy();
+      expect(dialog.getByText("This timetable has no period entries.")).toBeTruthy();
+      expect(await dialog.findByText(/No conflicts reported/)).toBeTruthy();
+      for (const name of ["Add entry", "Edit dates", "Publish timetable", "Reopen timetable"]) {
+        const allowed = name === "Reopen timetable" ? account === adminUser && status === "PUBLISHED" : editable;
+        expect(Boolean(dialog.queryByRole("button", { name }))).toBe(allowed);
+      }
+    } finally {
+      client.defaults.adapter = original;
+    }
+  });
+});
+
+describe("weekly timetable and eligible teacher palette", () => {
+  const lesson = { ...timetableDetail.entries[0], class_subject_allocation_id: "math", teacher_id: "alice" };
+  const draft = { ...draftTimetableDetail, revision: "12", entries: [
+    lesson, { ...lesson, id: "weekend", period: 3, day_of_week: 7, teacher_id: "bob",
+      teacher_name: "Bob", start_time: "12:15:00", end_time: "12:50:00" },
+  ] };
+  const palette = { revision: "12", offerings: [
+    { class_subject_allocation_id: "math", subject_name: "Mathematics", subject_code: "MATH",
+      teachers: [{ teacher_id: "alice", teacher_name: "Tess Teacher" }, { teacher_id: "bob", teacher_name: "Bob" }] },
+    { class_subject_allocation_id: "art", subject_name: "Art", subject_code: "ART", teachers: [] },
+  ] };
+
+  async function openWeek(detail = draft) {
+    schedulingApi.timetableCoverage.mockResolvedValue(emptyCoverage(detail.revision));
+    schedulingApi.timetable.mockResolvedValue(detail);
+    const user = userEvent.setup();
+    renderScheduling();
+    await user.click(await screen.findByRole("button", { name: /view timetable for grade 1a/i }));
+    const grid = within(await screen.findByRole("table", { name: /weekly timetable/i }));
+    return { user, grid };
+  }
+
+  it("shows sparse periods, weekend lessons and per-cell times, with local highlighting only", async () => {
+    schedulingApi.timetablePalette.mockResolvedValue(palette);
+    const { user, grid } = await openWeek();
+    expect(grid.getByRole("columnheader", { name: "Sunday" })).toBeTruthy();
+    expect(grid.queryByRole("columnheader", { name: "Saturday" })).toBeNull();
+    expect(grid.getAllByRole("rowheader").map(row => row.textContent)).toEqual(["1", "2", "3"]);
+    expect(grid.getByText("12:15 – 12:50")).toBeTruthy();
+    expect(grid.getAllByText("Room 1")).toHaveLength(2);
+    expect(await screen.findByText("No eligible teacher")).toBeTruthy();
+    const select = screen.getByRole("button", { name: "Highlight Mathematics with Tess Teacher" });
+    await user.click(select);
+    expect(select.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("1 matching lesson this week")).toBeTruthy();
+    expect(grid.getByText("Match").closest("td").textContent).toContain("Tess Teacher");
+    await user.click(screen.getByRole("button", { name: "Clear highlight" }));
+    expect(grid.queryByText("Match")).toBeNull();
+    expect(schedulingApi.saveTimetableEntry).not.toHaveBeenCalled();
+    expect(schedulingApi.deleteTimetableEntry).not.toHaveBeenCalled();
+    expect(teachingApi.teachers).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved grid usable while retrying a failed palette request", async () => {
+    schedulingApi.timetablePalette.mockRejectedValueOnce(new Error("Offline")).mockResolvedValue(palette);
+    const { grid, user } = await openWeek({ ...draft, status: "REOPENED" });
+    expect(await screen.findByText(/unable to load the teacher palette/i)).toBeTruthy();
+    expect(grid.getByText("Bob")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: "Highlight Mathematics with Bob" })).toBeTruthy();
+  });
+
+  it("withholds a palette from another revision", async () => {
+    schedulingApi.timetablePalette.mockResolvedValue({ ...palette, revision: "13" });
+    await openWeek();
+    expect(await screen.findByText(/different revisions/)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: /teacher palette/i })).toBeNull();
+  });
+
+  it.each([["admin", "PUBLISHED"], ["teacher", "DRAFT"]])("keeps %s on %s read-only", async (role, status) => {
+    useAuth.mockReturnValue({ role, roles: [role], user: role === "teacher" ? teacherUser : adminUser });
+    const { grid } = await openWeek({ ...draft, status });
+    expect(grid.getByText("Bob")).toBeTruthy();
+    expect(grid.queryByRole("button")).toBeNull();
+    expect(schedulingApi.timetablePalette).not.toHaveBeenCalled();
+  });
+});
+
+describe("interactive timetable builder", () => {
+  const revision = "9007199254740993";
+  const math = { ...timetableDetail.entries[0], teacher_id: "teacher-a", class_subject_allocation_id: "math", notes: "Review" };
+  const english = { ...timetableDetail.entries[1], teacher_id: "teacher-b", class_subject_allocation_id: "english" };
+  const slot = (day_of_week, period) => ({ day_of_week, period });
+  const valid = { data: { revision, valid: true, advisory: true, conflicts: [], coverage: { requirements_satisfied: false, configured_subjects: 1, unsatisfied_subjects: 1, subjects: [{ class_subject_allocation_id: "math", subject_name: "Mathematics", is_active: true, minimum_lessons: 5, actual_lessons: 3, remaining_lessons: 2, satisfied: false }] } } };
+
+  async function open(entries = [math, english]) {
+    schedulingApi.timetableCoverage.mockResolvedValue(emptyCoverage(revision));
+    schedulingApi.timetable.mockResolvedValue({ ...draftTimetableDetail, revision, entries });
+    schedulingApi.timetablePalette.mockResolvedValue({ revision, offerings: [{
+      class_subject_allocation_id: "math", subject_name: "Mathematics", subject_code: "MATH",
+      teachers: [{ teacher_id: "teacher-a", teacher_name: "Tess Teacher" }],
+    }] });
+    schedulingApi.previewTimetableEntries.mockResolvedValue(valid);
+    schedulingApi.batchTimetableEntries.mockResolvedValue({ data: { timetable_id: "tt-1", revision: "9007199254740994" } });
+    const user = userEvent.setup();
+    renderScheduling();
+    await user.click(await screen.findByRole("button", { name: /view timetable for grade 1a/i }));
+    await user.click(await screen.findByRole("button", { name: "Open builder" }));
+    const dialog = within(await screen.findByRole("dialog", { name: /build timetable/i }));
+    const button = name => dialog.getByRole("button", { name });
+    const click = name => user.click(button(name));
+    await dialog.findByRole("button", { name: /paint mathematics/i });
+    return { dialog, button, click };
+  }
+
+  function drag(from, to) {
+    const dataTransfer = { setData: vi.fn() };
+    fireEvent.dragStart(from, { dataTransfer });
+    fireEvent.dragOver(to, { dataTransfer });
+    fireEvent.drop(to, { dataTransfer });
+    fireEvent.dragEnd(from, { dataTransfer });
+  }
+
+  it("expands and restores the builder without losing or saving draft edits", async () => {
+    const { click, dialog } = await open();
+    await click("Erase");
+    await click(/monday period 1/i);
+    const editor = screen.getByRole("dialog", { name: /build timetable/i });
+    await click("Fullscreen");
+    expect(editor.classList.contains("w-screen")).toBe(true);
+    await click("Exit fullscreen");
+    expect(editor.classList.contains("w-screen")).toBe(false);
+    expect(dialog.getByText("Removed")).toBeTruthy();
+    expect(schedulingApi.batchTimetableEntries).not.toHaveBeenCalled();
+  });
+
+  it("paints a range, previews the exact diff and saves once despite a weekly shortfall", async () => {
+    const { click, button, dialog } = await open([]);
+    await click(/paint mathematics/i);
+    await click(/monday period 1/i);
+    expect(dialog.getByText(/set a start and later end/i)).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Period 1 start time"), { target: { value: "08:00" } });
+    fireEvent.change(dialog.getByLabelText("Period 1 end time"), { target: { value: "08:40" } });
+    fireEvent.change(dialog.getByLabelText("Brush venue"), { target: { value: "Room 2" } });
+    drag(button(/monday period 1/i), button(/wednesday period 1/i));
+    expect(dialog.getByText("3 of 100 slots changed")).toBeTruthy();
+    expect(button("Save batch").disabled).toBe(true);
+    await click("Preview changes");
+    await dialog.findByText(/no conflicts found/i);
+    expect(within(dialog.getByRole("region", { name: "Proposed weekly coverage" })).getByText("Shortfall")).toBeTruthy();
+    const payload = { expected_revision: revision, operations: [1, 2, 3].map(day => ({
+      ...slot(day, 1), op: "upsert", start_time: "08:00", end_time: "08:40", teacher_id: "teacher-a",
+      class_subject_allocation_id: "math", venue: "Room 2", notes: null,
+    })) };
+    expect(schedulingApi.previewTimetableEntries).toHaveBeenCalledWith("tt-1", payload);
+    expect(schedulingApi.batchTimetableEntries).not.toHaveBeenCalled();
+    await click("Save batch");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /build timetable/i })).toBeNull());
+    expect(schedulingApi.batchTimetableEntries).toHaveBeenCalledTimes(1);
+    expect(schedulingApi.batchTimetableEntries).toHaveBeenCalledWith("tt-1", payload);
+    expect(schedulingApi.saveTimetableEntry).not.toHaveBeenCalled();
+  });
+
+  it("swaps occupied lessons by drag, then moves by click with exact removal identity", async () => {
+    const { click, button, dialog } = await open();
+    await click("Move / swap");
+    drag(button(/monday period 1/i), button(/tuesday period 2/i));
+    await click("Preview changes");
+    await dialog.findByText(/no conflicts found/i);
+    expect(schedulingApi.previewTimetableEntries.mock.calls[0][1].operations).toMatchObject([
+      { ...slot(1, 1), op: "upsert", teacher_id: "teacher-b", start_time: math.start_time },
+      { ...slot(2, 2), op: "upsert", teacher_id: "teacher-a", start_time: english.start_time, notes: "Review" },
+    ]);
+    await click("Undo");
+    expect(button("Preview changes").disabled).toBe(true);
+    await click(/monday period 1/i);
+    await click(/friday period 1/i);
+    expect(button("Save batch").disabled).toBe(true);
+    await click("Preview changes");
+    await dialog.findByText(/no conflicts found/i);
+    expect(schedulingApi.previewTimetableEntries.mock.calls[1][1].operations).toMatchObject([
+      { op: "remove", ...slot(1, 1), entry_id: math.id },
+      { op: "upsert", ...slot(5, 1), notes: "Review", venue: "Room 1" },
+    ]);
+  });
+
+  it("marks conflicting cells, keeps edits after a rejected save and confirms discard", async () => {
+    const { click, button, dialog } = await open();
+    const conflicts = [{ code: "TEACHER_OVERLAP", slots: [slot(2, 2)], message: "Teacher already booked" }];
+    schedulingApi.previewTimetableEntries.mockResolvedValueOnce({ data: { revision, valid: false, conflicts } });
+    await click("Erase");
+    await click(/monday period 1/i);
+    await click("Preview changes");
+    expect(await dialog.findByText(/teacher already booked/i)).toBeTruthy();
+    expect(button(/tuesday period 2.*conflict/i)).toBeTruthy();
+    expect(button("Save batch").disabled).toBe(true);
+    await click("Preview changes");
+    await dialog.findByText(/no conflicts found/i);
+    schedulingApi.batchTimetableEntries.mockRejectedValueOnce({
+      message: "Validation failed", details: { code: "BATCH_VALIDATION_FAILED", conflicts },
+    });
+    await click("Save batch");
+    expect(await dialog.findByText(/teacher already booked/i)).toBeTruthy();
+    expect(dialog.getByText("Removed")).toBeTruthy();
+    await click("Close builder");
+    await click("Cancel");
+    expect(dialog.getByText("Removed")).toBeTruthy();
+    await click("Close builder");
+    await click("Discard changes");
+    expect(screen.queryByRole("dialog", { name: /build timetable/i })).toBeNull();
+    expect(schedulingApi.deleteTimetableEntry).not.toHaveBeenCalled();
+  });
+
+  it("freezes the draft on a stale revision and never retries automatically", async () => {
+    const { click, button, dialog } = await open();
+    await click("Erase");
+    await click(/monday period 1/i);
+    await click("Preview changes");
+    await dialog.findByText(/no conflicts found/i);
+    schedulingApi.batchTimetableEntries.mockRejectedValueOnce({
+      message: "Stale revision", details: { code: "TIMETABLE_REVISION_CONFLICT" },
+    });
+    await click("Save batch");
+    expect(await dialog.findByText(/timetable has changed/i)).toBeTruthy();
+    expect(dialog.getByText("Removed")).toBeTruthy();
+    expect(button("Save batch").disabled).toBe(true);
+    expect(schedulingApi.batchTimetableEntries).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("weekly coverage and revision-aware lifecycle", () => {
+  const revision = "9007199254740994";
+  const expected = { expected_revision: revision };
+  const subject = {
+    class_subject_allocation_id: "math", subject_name: "Mathematics", subject_code: "MATH",
+    is_active: true, minimum_lessons: null, actual_lessons: 3, remaining_lessons: null, satisfied: null,
+  };
+  const zero = { ...subject, minimum_lessons: 0, remaining_lessons: 0, satisfied: true };
+  const short = { ...subject, minimum_lessons: 5, remaining_lessons: 2, satisfied: false };
+  function report(row) {
+    return { timetable_id: "tt-1", revision, subjects: [row], configured_subjects: row.minimum_lessons === null ? 0 : 1,
+      unsatisfied_subjects: row.satisfied === false ? 1 : 0, requirements_satisfied: row.satisfied !== false };
+  }
+  async function open(row = subject, status = "DRAFT", role = "admin") {
+    const user = userEvent.setup();
+    useAuth.mockReturnValue({ user: role === "admin" ? adminUser : teacherUser, role, roles: [role] });
+    schedulingApi.timetable.mockResolvedValue({ ...timetableDetail, status, revision });
+    schedulingApi.timetablePalette.mockResolvedValue({ revision, offerings: [] });
+    schedulingApi.timetableCoverage.mockResolvedValue(report(row));
+    renderScheduling();
+    await user.click(await screen.findByRole("button", { name: /view timetable for grade 1a/i }));
+    const coverage = within(await screen.findByRole("region", { name: "Weekly coverage" }));
+    return { user, coverage };
+  }
+
+  it("sets an explicit zero, validates input and refetches the persisted result", async () => {
+    const { user, coverage } = await open();
+    expect(coverage.getByText("Unconfigured")).toBeTruthy();
+    await user.click(coverage.getByRole("button", { name: /set minimum/i }));
+    const field = screen.getByLabelText("Minimum lessons per week");
+    const save = screen.getByRole("button", { name: "Save minimum" });
+    for (const text of ["-1", "701", "0.5", "1e2", ""]) {
+      fireEvent.change(field, { target: { value: text } });
+      expect(save.disabled).toBe(true);
+    }
+    await user.type(field, "0");
+    schedulingApi.saveTimetableRequirement.mockResolvedValue({ data: { timetable_id: "tt-1", revision: "9007199254740995" } });
+    const next = "9007199254740995";
+    schedulingApi.timetable.mockResolvedValue({ ...draftTimetableDetail, revision: next });
+    schedulingApi.timetableCoverage.mockResolvedValue({ ...report(zero), revision: next });
+    await user.click(save);
+    expect(await screen.findByText("1 of 1 minimums met")).toBeTruthy();
+    expect(schedulingApi.saveTimetableRequirement).toHaveBeenCalledWith("tt-1", "math", { ...expected, minimum_lessons: 0 });
+  });
+
+  it("allows historical requirement removal after reopening without deleting lessons", async () => {
+    const { user, coverage } = await open({ ...short, is_active: false }, "REOPENED");
+    expect(coverage.getByText(/inactive/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Publish timetable" }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Open builder" }).disabled).toBe(false);
+    await user.click(coverage.getByRole("button", { name: /remove minimum/i }));
+    expect(schedulingApi.removeTimetableRequirement).not.toHaveBeenCalled();
+    schedulingApi.removeTimetableRequirement.mockResolvedValue({ data: { timetable_id: "tt-1" } });
+    await user.click(screen.getByRole("button", { name: "Remove minimum" }));
+    expect(schedulingApi.removeTimetableRequirement).toHaveBeenCalledWith("tt-1", "math", revision);
+    expect(schedulingApi.deleteTimetableEntry).not.toHaveBeenCalled();
+  });
+
+  it.each([["admin", "PUBLISHED"], ["teacher", "DRAFT"]])("keeps coverage read-only for %s on %s", async (role, status) => {
+    const { coverage } = await open(zero, status, role);
+    expect(coverage.getByText("Met")).toBeTruthy();
+    expect(coverage.queryByRole("button")).toBeNull();
+    expect(schedulingApi.timetableCoverage).toHaveBeenCalledWith("tt-1");
+  });
+
+  it("sends the publication revision and surfaces authoritative shortfalls", async () => {
+    const { user } = await open();
+    schedulingApi.publishTimetable.mockRejectedValue({ status: 409, message: "Weekly lesson requirements are not satisfied",
+      details: { code: "WEEKLY_REQUIREMENTS_UNSATISFIED", subjects: [short] } });
+    await user.click(screen.getByRole("button", { name: "Publish timetable" }));
+    await user.click(screen.getAllByRole("button", { name: "Publish timetable" }).at(-1));
+    expect(await screen.findByText(/Mathematics needs 2 more/)).toBeTruthy();
+    expect(schedulingApi.publishTimetable).toHaveBeenCalledWith("tt-1", expected);
+  });
+
+  it("includes the reviewed revision with reopening and keeps the reason", async () => {
+    const { user } = await open(zero, "PUBLISHED");
+    await user.click(screen.getByRole("button", { name: "Reopen timetable" }));
+    await user.type(screen.getByLabelText(/reason for reopening/i), "Staff change");
+    await user.click(screen.getAllByRole("button", { name: "Reopen timetable" }).at(-1));
+    await waitFor(() => expect(schedulingApi.reopenTimetable).toHaveBeenCalledWith("tt-1", { ...expected, reason: "Staff change" }));
+  });
+
+  it("keeps the original date-edit revision and unchanged end date", async () => {
+    const { user } = await open();
+    schedulingApi.updateTimetable.mockResolvedValue({ data: timetableDetail });
+    await user.click(screen.getByRole("button", { name: "Edit dates" }));
+    fireEvent.change(screen.getByLabelText(/effective from/i), { target: { value: "2026-09-02" } });
+    await user.click(screen.getByRole("button", { name: "Save dates" }));
+    await waitFor(() => expect(schedulingApi.updateTimetable).toHaveBeenCalledWith("tt-1", {
+      ...expected, effective_from: "2026-09-02", effective_to: timetableDetail.effective_to,
+    }));
+  });
+
+  it("keeps the opening revision on a rejected minimum change and prevents stale resubmission", async () => {
+    const { user, coverage } = await open(zero);
+    schedulingApi.saveTimetableRequirement.mockRejectedValue({
+      status: 409, message: "Stale", details: { code: "TIMETABLE_REVISION_CONFLICT" },
+    });
+    await user.click(coverage.getByRole("button", { name: /edit minimum/i }));
+    fireEvent.change(screen.getByLabelText("Minimum lessons per week"), { target: { value: "700" } });
+    await user.click(screen.getByRole("button", { name: "Save minimum" }));
+    expect(await screen.findByText(/review the latest coverage/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Save minimum" }).disabled).toBe(true);
+    expect(schedulingApi.saveTimetableRequirement).toHaveBeenCalledWith("tt-1", "math", { ...expected, minimum_lessons: 700 });
+    expect(schedulingApi.saveTimetableRequirement).toHaveBeenCalledTimes(1);
+  });
+
+  it("withholds mismatched coverage until refreshed", async () => {
+    schedulingApi.timetableCoverage.mockResolvedValueOnce({ ...report(short), revision: "1" });
+    schedulingApi.timetableCoverage.mockResolvedValue(report(subject));
+    schedulingApi.timetable.mockResolvedValue({ ...draftTimetableDetail, revision });
+    const user = userEvent.setup();
+    renderScheduling();
+    await user.click(await screen.findByRole("button", { name: /view timetable for grade 1a/i }));
+    await user.click(await screen.findByRole("button", { name: "Refresh timetable" }));
+    expect(await screen.findByText("No minimums configured")).toBeTruthy();
+  });
+
+  it("explains a missing revision column without inventing a revision", async () => {
+    schedulingApi.timetables.mockRejectedValue({ status: 500, message: "column timetable.revision does not exist" });
+    renderScheduling();
+    expect(await screen.findByText(/verify migration 020/i)).toBeTruthy();
+    expect(schedulingApi.timetableCoverage).not.toHaveBeenCalled();
   });
 });

@@ -2,12 +2,8 @@ import client from "./client.js";
 
 const encode = (value) => encodeURIComponent(value);
 
-// Same convention as the other feature wrappers: drop undefined/null/empty
-// query values, preserve backend parameter names verbatim, and unwrap the
-// `{ data }` / `{ data, meta }` envelope via `.then(r => r.data)` so list
-// pagination metadata (`meta.total_pages` etc.) is preserved.
-// Mutations return the unwrapped `{ data }` payload (or `{ message }` for
-// deletions, matching the backend controller responses).
+// Lists keep the response body for pagination. Detail reads return the
+// record inside { data }. Mutations keep the controller response body.
 const cleanParams = (params = {}) =>
   Object.fromEntries(
     Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== ""),
@@ -15,6 +11,7 @@ const cleanParams = (params = {}) =>
 
 const get = (path, params) =>
   client.get(path, { params: cleanParams(params) }).then((response) => response.data);
+const getDetail = (path) => get(path).then((body) => body.data);
 const post = (path, body) => client.post(path, body).then((response) => response.data);
 const patch = (path, body) => client.patch(path, body).then((response) => response.data);
 const del = (path) => client.delete(path).then((response) => response.data);
@@ -25,17 +22,28 @@ const session = (id) => `/scheduling/examination-sessions/${encode(id)}`;
 export const schedulingApi = {
   classes: (params) => get("/scheduling/classes", params),
   timetables: (params) => get("/scheduling/timetables", params),
-  timetable: (id) => get(timetable(id)),
+  timetable: (id) => getDetail(timetable(id)),
   timetableEntries: (id, params) => get(`${timetable(id)}/entries`, params),
-  timetableConflicts: (id) => get(`${timetable(id)}/conflicts`),
+  timetableConflicts: (id) => getDetail(`${timetable(id)}/conflicts`),
+  timetableCoverage: (id) => getDetail(`${timetable(id)}/coverage`),
+  timetablePalette: (id) => getDetail(`${timetable(id)}/palette`),
   sessions: (params) => get("/scheduling/examination-sessions", params),
-  session: (id) => get(session(id)),
+  session: (id) => getDetail(session(id)),
 
   // Class timetable administration (Stage 2c).
   createTimetable: (body) => post("/scheduling/timetables", body),
   updateTimetable: (id, body) => patch(timetable(id), body),
   saveTimetableEntry: (id, body) => post(`${timetable(id)}/entries`, body),
   deleteTimetableEntry: (id, entryId) => del(`${timetable(id)}/entries/${encode(entryId)}`),
-  publishTimetable: (id) => post(`${timetable(id)}/publish`, {}),
+  publishTimetable: (id, body = {}) => post(`${timetable(id)}/publish`, body),
   reopenTimetable: (id, body) => post(`${timetable(id)}/reopen`, body),
+
+  saveTimetableRequirement: (id, allocationId, body) =>
+    client.put(`${timetable(id)}/requirements/${encode(allocationId)}`, body).then((response) => response.data),
+  removeTimetableRequirement: (id, allocationId, expectedRevision) =>
+    client.delete(`${timetable(id)}/requirements/${encode(allocationId)}`, {
+      params: { expected_revision: expectedRevision },
+    }).then((response) => response.data),
+  previewTimetableEntries: (id, body) => post(`${timetable(id)}/entries/preview`, body),
+  batchTimetableEntries: (id, body) => post(`${timetable(id)}/entries/batch`, body),
 };

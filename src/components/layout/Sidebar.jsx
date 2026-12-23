@@ -2,6 +2,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import {
   LayoutDashboard,
+  UsersRound,
   School,
   BookOpen,
   ClipboardList,
@@ -64,6 +65,7 @@ const navSections = [
     roles: [...ADMIN, ...TEACHER],
     items: [
       { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: [...ADMIN, ...TEACHER] },
+      { to: "/students", label: "My students", icon: UsersRound, roles: TEACHER },
       { to: "/assessments", label: "My assessments", icon: ClipboardCheck, roles: TEACHER },
     ],
   },
@@ -71,6 +73,7 @@ const navSections = [
     label: "School Management",
     roles: ADMIN,
     items: [
+      { to: "/students", label: "Students & admissions", icon: UsersRound, roles: ADMIN },
       { to: "/academic-admin", label: "Academic administration", icon: School, roles: ADMIN },
       { to: "/teaching", label: "Teaching & staff", icon: Link2, roles: ADMIN },
     ],
@@ -114,6 +117,7 @@ const navSections = [
     label: "Family Workspace",
     roles: GUARDIAN,
     items: [
+      { to: "/students", label: "Admissions & consent", icon: UsersRound, roles: GUARDIAN },
       { to: "/my-results", label: "Linked learner results", icon: BookOpen, roles: GUARDIAN },
       { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: GUARDIAN },
     ],

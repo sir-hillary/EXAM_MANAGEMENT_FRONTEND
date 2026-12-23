@@ -86,12 +86,18 @@ export default function TimetableFormDialog({ timetable = null, onClose }) {
         effective_from: values.effective_from,
         effective_to: values.openEnded ? null : values.effective_to || null,
       };
-      if (editing) return schedulingApi.updateTimetable(timetable.id, payload);
+      if (editing) {
+        if (typeof timetable.revision === "string") payload.expected_revision = timetable.revision;
+        return schedulingApi.updateTimetable(timetable.id, payload);
+      }
       return schedulingApi.createTimetable({
         class_id: values.class_id,
         term_id: values.term_id,
         ...payload,
       });
+    },
+    onError: error => {
+      if (editing && error.status === 409) return invalidateTimetableQueries(queryClient, timetable.id);
     },
     onSuccess: async () => {
       await invalidateTimetableQueries(queryClient, timetable?.id);

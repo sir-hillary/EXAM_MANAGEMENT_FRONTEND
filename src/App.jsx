@@ -12,6 +12,7 @@ import NotFound from "./pages/NotFound";
 
 import ResultReview from "./features/results/ResultReview";
 import LearnerResults from "./features/results/LearnerResults";
+import { lazy, Suspense } from "react";
 import AcademicAdmin from "./features/academic/AcademicAdmin";
 import TeachingManagement from "./features/teaching/TeachingManagement";
 import ExaminationManagement from "./features/examinations/ExaminationManagement";
@@ -23,6 +24,8 @@ import Attendance from "./features/attendance/Attendance";
 import Communications from "./features/communications/Communications";
 import NotificationInbox from "./features/communications/NotificationInbox";
 import SchedulingPage from "./features/scheduling/SchedulingPage";
+
+const Students = lazy(() => import("./features/school/Students"));
 
 const App = () => {
   return (
@@ -41,6 +44,9 @@ const App = () => {
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>
 
+              <Route element={<ProtectedRoute allowedRoles={["admin", "SCHOOL_ADMIN", "teacher", "TEACHER", "parent", "PARENT", "guardian", "GUARDIAN", "PARENT/GUARDIAN"]} />}>
+                <Route path="/students" element={<Suspense fallback={<p role="status">Loading students…</p>}><Students /></Suspense>} />
+              </Route>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route element={<ProtectedRoute allowedRoles={["learner", "LEARNER", "parent", "PARENT", "guardian", "GUARDIAN", "PARENT/GUARDIAN"]} />}>
                 <Route path="/my-results" element={<LearnerResults />} />
@@ -81,7 +87,6 @@ const App = () => {
                 <Route path="/assignments" element={<Navigate to="/teaching/offerings" replace />} />
                 <Route path="/assessment-management" element={<AssessmentManagement />} />
                 <Route path="/classes" element={<Navigate to="/academic-admin" replace />} />
-                <Route path="/students" element={<Navigate to="/academic-admin" replace />} />
               </Route>
             </Route>
           </Route>

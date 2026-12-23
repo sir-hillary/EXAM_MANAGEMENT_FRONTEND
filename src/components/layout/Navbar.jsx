@@ -12,6 +12,7 @@ import { ChangePasswordModal } from "../ui/ChangePasswordModal";
 // ── Route label map — covers all existing + new routes ───────────────────────
 const ROUTE_LABELS = {
   "/dashboard":        "Dashboard",
+  "/students": "Students & admissions",
   "/academic-admin":   "Academic administration",
   "/teaching":         "Teaching & staff",
   "/examinations":     "Examination management",
