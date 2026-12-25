@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { schedulingApi } from "../api/scheduling.api.js";
 import { useAuth } from "../context/AuthContext";
-import { invalidateTimetableQueries } from "../features/scheduling/scheduling.utils.js";
+import { invalidateTimetableQueries } from "../features/scheduling/schedulingUtils.js";
 
 function useAccess() {
   const { user, role, roles = [] } = useAuth();

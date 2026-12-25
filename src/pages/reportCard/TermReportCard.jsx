@@ -11,7 +11,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import SelectField from "../../components/ui/SelectField";
 import ReportCardDocument from "./ReportCardDocument";
 import { downloadReportCard } from "../../utils/downloadReportCard";
-import Spinner from "../../components/ui/spinner";
+import Spinner from "../../components/ui/Spinner";
 
 // ── CBC grade config — matches grading.js ────────────────────────────────────
 const GRADE_COLORS = {

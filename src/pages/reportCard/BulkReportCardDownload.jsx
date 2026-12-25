@@ -21,7 +21,7 @@ import { useClassTermReportCards, useClasses } from "../../hooks/useClasses";
 import PageHeader from "../../components/ui/PageHeader";
 import SelectField from "../../components/ui/SelectField";
 import ReportCardDocument from "./ReportCardDocument";
-import Spinner from "../../components/ui/spinner";
+import Spinner from "../../components/ui/Spinner";
 
 const EXAM_TYPES = [
   { value: "", label: "All exam types (Full Term)" },

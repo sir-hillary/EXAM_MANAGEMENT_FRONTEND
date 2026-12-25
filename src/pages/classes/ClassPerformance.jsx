@@ -20,7 +20,7 @@ import { getDivision } from "../../utils/schoolDivisions";
 import { downloadReportCard } from "../../utils/downloadReportCard";
 import PageHeader from "../../components/ui/PageHeader";
 import ClassPerformancePDF from "./ClassPerformancePDF";
-import Spinner from "../../components/ui/spinner";
+import Spinner from "../../components/ui/Spinner";
 
 const EXAM_TYPES = ["Mid-term", "End-term", "Predictions"];
 

@@ -4,7 +4,7 @@ import { Maximize2, Minimize2 } from "lucide-react";
 import Dialog from "../../components/ui/Dialog.jsx";
 import ConfirmDialog from "../../components/ui/ConfirmDialog.jsx";
 import { useTimetablePalette, usePreviewTimetableEntries, useBatchTimetableEntries } from "../../hooks/useTimetableBuilder.js";
-import { formatTimeRange, formatWeekday } from "./scheduling.utils.js";
+import { formatTimeRange, formatWeekday } from "./schedulingUtils.js";
 import { TeacherPalette } from "./TeacherPalette.jsx";
 import { pairKey, subjectColor } from "./timetablePalette.js";
 import { applyStroke, indexEntries, operationsFor, periodTimes, slotKey } from "./timetableDraft.js";

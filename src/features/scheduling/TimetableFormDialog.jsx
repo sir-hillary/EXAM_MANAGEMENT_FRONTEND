@@ -7,7 +7,7 @@ import Dialog from "../../components/ui/Dialog.jsx";
 import FormField from "../../components/ui/FormField.jsx";
 import { schedulingApi } from "../../api/scheduling.api.js";
 import { academicApi } from "../../api/academic.api.js";
-import { fetchAllPages, invalidateTimetableQueries, labelOrId } from "./scheduling.utils.js";
+import { fetchAllPages, invalidateTimetableQueries, labelOrId } from "./schedulingUtils.js";
 
 const dateRangeSchema = (editing) =>
   z.object({

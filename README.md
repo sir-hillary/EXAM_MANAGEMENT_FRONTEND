@@ -26,7 +26,7 @@ lifecycle review, teacher read-only assigned-subject result review, and a
 learner published-results screen use canonical endpoints. Legacy screens that
 depend on older integer-ID, question-count or report-card contracts are not
 canonical coverage. See
-[API endpoint coverage](docs/API_ENDPOINT_COVERAGE.md) for route-level status
+[API endpoint coverage](docs/api-endpoint-coverage.md) for route-level status
 and backend limitations.
 
 Guardian linked-learner discovery and teacher-self assignment discovery lack
@@ -65,3 +65,12 @@ local `ems_dev` database. Follow the secure, hidden-password-prompt steps in
 The frontend has login only; administrator self-registration is not exposed.
 Canonical passwords, account roles and current-user data are verified by the
 backend.
+
+## File naming
+
+Use PascalCase for React components (`Spinner.jsx`), camelCase for utilities
+(`gradeColors.js`) and a `use` prefix for hooks (`useTimetable.js`).
+Keep feature folders in lower camelCase and API wrappers in `<feature>.api.js`.
+Use `<feature>.ui.test.jsx` for UI tests and `<feature>.test.js` for unit tests.
+Use lowercase hyphenated names for assets and documentation. Match import
+paths to the exact filename casing so they work on Linux.

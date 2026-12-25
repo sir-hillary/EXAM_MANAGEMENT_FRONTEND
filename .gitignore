@@ -1,7 +1,11 @@
 node_modules/
 dist/
+coverage/
 .env
-.env.local
-.env.production.local
+.env.*
+!.env.example
 production-notes.txt
-.env.production
+*.log
+.DS_Store
+Thumbs.db
+*.tsbuildinfo

@@ -21,7 +21,7 @@ import {
 
 import PageHeader from "../../components/ui/PageHeader";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
-import Spinner from "../../components/ui/spinner";
+import Spinner from "../../components/ui/Spinner";
 
 const BannerManagement = () => {
   const { data: banners = [], isLoading } = useAllBanners();

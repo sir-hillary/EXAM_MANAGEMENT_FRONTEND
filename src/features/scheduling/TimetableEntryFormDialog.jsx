@@ -6,7 +6,7 @@ import Dialog from "../../components/ui/Dialog.jsx";
 import FormField from "../../components/ui/FormField.jsx";
 import { schedulingApi } from "../../api/scheduling.api.js";
 import { teachingApi } from "../../api/teaching.api.js";
-import { fetchAllPages, WEEKDAY_LABELS, invalidateTimetableQueries, labelOrId } from "./scheduling.utils.js";
+import { fetchAllPages, WEEKDAY_LABELS, invalidateTimetableQueries, labelOrId } from "./schedulingUtils.js";
 
 const timeToMinutes = (value = "") => {
   const [hours = 0, minutes = 0] = String(value).split(":").map(Number);

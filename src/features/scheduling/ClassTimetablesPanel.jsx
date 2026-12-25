@@ -20,7 +20,7 @@ import TimetableFormDialog from "./TimetableFormDialog.jsx";
 import TimetableEntryFormDialog from "./TimetableEntryFormDialog.jsx";
 import {
   fetchAllPages, formatTimeRange, formatWeekday, invalidateTimetableQueries, labelOrId,
-} from "./scheduling.utils.js";
+} from "./schedulingUtils.js";
 
 const PAGE_SIZE = 20;
 const STATUS_OPTIONS = ["", "DRAFT", "PUBLISHED", "REOPENED"];

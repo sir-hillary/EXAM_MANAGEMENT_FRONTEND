@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CalendarDays, Check, List, MapPin, Pencil, Trash2 } from "lucide-react";
 import { useTimetablePalette } from "../../hooks/useTimetableBuilder.js";
-import { formatTimeRange, formatWeekday, labelOrId } from "./scheduling.utils.js";
+import { formatTimeRange, formatWeekday, labelOrId } from "./schedulingUtils.js";
 
 import { TeacherPalette } from "./TeacherPalette.jsx";
 import { pairKey, subjectColor } from "./timetablePalette.js";

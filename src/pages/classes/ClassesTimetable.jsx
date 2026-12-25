@@ -7,7 +7,7 @@ import { useClasses } from '../../hooks/useClasses';
 import { useSubjects } from '../../hooks/useSubjects';
 import { useTeachers } from '../../hooks/useTeachers';
 import Modal from '../../components/ui/Modal';
-import Spinner from '../../components/ui/spinner';
+import Spinner from '../../components/ui/Spinner';
 
 const DAYS    = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const PERIODS = [

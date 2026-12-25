@@ -1,4 +1,4 @@
-import Spinner from "./spinner.jsx";
+import Spinner from "./Spinner.jsx";
 
 
 const FullPageSpinner = () => (

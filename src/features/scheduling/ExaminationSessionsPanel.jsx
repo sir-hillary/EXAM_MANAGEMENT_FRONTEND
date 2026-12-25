@@ -11,7 +11,7 @@ import EmptyState from "../../components/ui/EmptyState.jsx";
 import Pagination from "../../components/ui/Pagination.jsx";
 import {
   fetchAllPages, formatDurationMinutes, formatSessionTimestamp, labelOrId,
-} from "./scheduling.utils.js";
+} from "./schedulingUtils.js";
 
 const PAGE_SIZE = 20;
 const STATUS_OPTIONS = ["", "DRAFT", "PUBLISHED", "REOPENED"];

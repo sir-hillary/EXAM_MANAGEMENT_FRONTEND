@@ -16,7 +16,7 @@ import {
   labelOrId,
   localDateTimeToOffsetIso,
   shortId,
-} from "../src/features/scheduling/scheduling.utils.js";
+} from "../src/features/scheduling/schedulingUtils.js";
 
 // ── Timestamp conversion ─────────────────────────────────────────────────────
 
