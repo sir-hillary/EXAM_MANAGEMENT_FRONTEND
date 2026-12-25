@@ -399,6 +399,8 @@ function RosterManagement({ examination, classId }) {
     { key: "admission_number", header: "Admission number" },
     { key: "learner", header: "Learner", render: (row) => `${row.first_name} ${row.last_name}` },
     { key: "placement_id", header: "Placement", render: (row) => shortId(row.placement_id) },
+    { key: "fee_cleared", header: "Fee clearance", render: (row) =>
+      row.fee_cleared === false ? <strong className="text-amber-800">Pending</strong> : row.fee_cleared ? "Cleared" : "—" },
     { key: "roster_status", header: "Roster status", render: () => "Included" },
     { key: "correction_reason", header: "Correction audit", render: (row) => row.correction_reason ? `${row.correction_reason} · ${row.corrected_at ? new Date(row.corrected_at).toLocaleDateString() : ""}` : "Original roster entry" },
   ];
@@ -675,6 +677,7 @@ export default function ExaminationDetail() {
           </div>
         </div>
       </header>
+      <ClearanceSettings key={`${examination.id}-${examination.fee_clearance_policy}`} examination={examination} />
 
       <nav aria-label="Examination sections" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         <button className={section === "overview" ? "btn-primary" : "btn-secondary"} aria-current={section === "overview" ? "page" : undefined} onClick={() => setSection("overview")}>Overview</button>
@@ -689,5 +692,37 @@ export default function ExaminationDetail() {
         action={() => action === "activate" ? examinationsApi.activate(examination.id) : examinationsApi.close(examination.id)}
         onClose={() => setAction("")} onSuccess={() => setAction("")} />}
     </main>
+  );
+}
+
+
+function ClearanceSettings({ examination }) {
+  const current = examination.fee_clearance_policy ?? "NONE";
+  const [policy, setPolicy] = useState(current);
+  const save = useExaminationMutation("Fee clearance updated.");
+  const closed = examination.status === "CLOSED";
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <h2 className="font-semibold text-slate-900">Examination and assessment clearance</h2>
+      <p className="my-2 max-w-3xl text-sm text-slate-600">
+        Each required invoice must exist and be fully paid. Pending learners stay on the roster.
+        Their assessments and final paper submission are locked until clearance.
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="fee-policy" className="text-sm font-medium">Required fees</label>
+        <select id="fee-policy" className="rounded-lg border border-slate-300 p-2" value={policy}
+          disabled={closed || save.isPending} onChange={(event) => setPolicy(event.target.value)}>
+          <option value="NONE">None — open to everyone</option>
+          <option value="SCHOOL">School fees for this term</option>
+          <option value="EXAM">Exam fees for this examination</option>
+          <option value="BOTH">Both school and exam fees</option>
+        </select>
+        {!closed && <button type="button" className="btn-primary" disabled={save.isPending || policy === current}
+          onClick={() => save.mutate(() => examinationsApi.setClearance(examination.id, policy))}>
+          Save clearance
+        </button>}
+      </div>
+      {save.isError && <ErrorMessage error={save.error} />}
+    </section>
   );
 }

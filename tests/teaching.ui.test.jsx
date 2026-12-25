@@ -91,9 +91,10 @@ describe("teaching administration", () => {
     const dialog = screen.getByRole("dialog");
     await user.type(within(dialog).getByLabelText("First name"), "Grace");
     await user.type(within(dialog).getByLabelText("Last name"), "Hopper");
+    await user.type(within(dialog).getByLabelText("WhatsApp number (optional)"), "0712 345 678");
     await user.click(within(dialog).getByRole("button", { name: "Save profile" }));
     await waitFor(() => expect(teachingApi.createTeacher).toHaveBeenCalledWith(expect.objectContaining({
-      first_name: "Grace", last_name: "Hopper", employee_number: null, email: null, user_account_id: null,
+      first_name: "Grace", last_name: "Hopper", employee_number: null, email: null, whatsapp_number: "+254712345678", user_account_id: null,
     })));
   });
 

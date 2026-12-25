@@ -1,3 +1,4 @@
+import { ActivateTeacher } from "./features/teaching/TeacherInvitations";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AuthProvider } from "./context/AuthContext";
@@ -25,6 +26,7 @@ import Communications from "./features/communications/Communications";
 import NotificationInbox from "./features/communications/NotificationInbox";
 import SchedulingPage from "./features/scheduling/SchedulingPage";
 
+const Finance = lazy(() => import("./features/school/Finance"));
 const Students = lazy(() => import("./features/school/Students"));
 
 const App = () => {
@@ -35,6 +37,7 @@ const App = () => {
           {/* ─────────────────────────────────────────────────────────────
               Public routes
           ───────────────────────────────────────────────────────────── */}
+          <Route path="/activate-teacher" element={<ActivateTeacher />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
 
@@ -75,6 +78,7 @@ const App = () => {
               <Route
                 element={<ProtectedRoute allowedRoles={["admin", "SCHOOL_ADMIN"]} />}
               >
+                <Route path="/finance" element={<Suspense fallback={<p role="status">Loading finance…</p>}><Finance /></Suspense>} />
                 <Route path="/academic-admin" element={<AcademicAdmin />} />
                 <Route path="/teaching" element={<TeachingManagement />} />
                 <Route path="/examinations" element={<ExaminationManagement />} />

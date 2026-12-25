@@ -1,3 +1,4 @@
+import Fees from "./Fees";
 import { useState } from "react";
 import { school, kes } from "../../api/school.api";
 import { Panel, List, Field, Load, Placement, PlanPicker, SaveForm, Check, Picker } from "./Common";
@@ -99,7 +100,7 @@ function Enrollments({ student: s, plans }) {
               </p>
               <p>
                 Invoice {kes(e.amount)} · Admission credit {kes(e.admission_credit)} · Balance{" "}
-                {kes(e.amount - e.admission_credit)}
+                {kes(e.balance ?? (e.amount - e.admission_credit))}
               </p>
             </>
           )}
@@ -143,7 +144,7 @@ function Profile({ id, plans, close }) {
               {s.admission_number} · Born {s.date_of_birth || "Unknown"}
             </p>
             <Tabs
-              tabs={["Profile", "Enrollments", "Guardians", "Status", "Documents", "Clinical"].map((key) => ({
+              tabs={["Profile", "Enrollments", "Fees", "Guardians", "Status", "Documents", "Clinical"].map((key) => ({
                 key,
                 label: key,
               }))}
@@ -154,6 +155,7 @@ function Profile({ id, plans, close }) {
             <div role="tabpanel" id={"tabpanel-" + tab} aria-labelledby={"tab-" + tab} className="space-y-4">
               {tab === "Profile" && <Identity student={s} />}
               {tab === "Enrollments" && <Enrollments student={s} plans={plans} />}
+              {tab === "Fees" && <Fees student={s} plans={plans} />}
               {tab === "Guardians" &&
                 (!s.guardians.length ? (
                   <p>No active verified guardians.</p>

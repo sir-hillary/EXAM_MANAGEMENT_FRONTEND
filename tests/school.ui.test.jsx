@@ -353,3 +353,70 @@ it("shows a backend rejection without closing the review or issuing another paym
   expect(screen.getByLabelText("Receipt reference").value).toBe("R1");
   expect(client.post).toHaveBeenCalledTimes(1);
 });
+
+it("records verified partial school payments and reverses a receipt with a reason", async () => {
+  const invoice = {
+    id: "inv",
+    kind: "SCHOOL",
+    amount: 100000,
+    admission_credit: 20000,
+    payments: 0,
+    balance: 80000,
+    receipts: [],
+    created_at: "2026-12-01",
+    status: "PARTIAL",
+  };
+  routes["/school/students/l/fees"] = [invoice];
+  show();
+  await click("View record");
+  await click("Fees");
+  await click("Record payment");
+  select("Payment (KES)", "100.50");
+  select(/Method/, "BANK");
+  select("Receipt reference", "R1");
+  await click(/I verified the receipt/);
+  routes["/school/students/l/fees"] = [
+    {
+      ...invoice,
+      payments: 10050,
+      balance: 69950,
+      receipts: [
+        { id: "p", amount: 10050, method: "BANK", receipt_reference: "R1", verified_at: "2026-12-02" },
+      ],
+    },
+  ];
+  await click("Save verified payment");
+  await click("Reverse receipt");
+  expect(client.post).toHaveBeenCalledWith("/school/fees/inv/payments", {
+    amount: 10050,
+    receipt_reference: "R1",
+    method: "BANK",
+  });
+  select("Reason for reversal", "Wrong receipt");
+  await click("Confirm reversal");
+  await waitFor(() =>
+    expect(client.post).toHaveBeenCalledWith("/school/fees/inv/payments/p/reverse", {
+      reason: "Wrong receipt",
+    }),
+  );
+});
+it("submits exam charges in minor units for a selected active examination", async () => {
+  routes["/school/students/l/fees"] = [];
+  routes["/examinations"] = [{ id: "ex", title: "Mocks", status: "ACTIVE" }];
+  show();
+  await click("View record");
+  await click("Fees");
+  await click("New invoice");
+  select(/Fee category/, "EXAM");
+  await screen.findByText(/Mocks/);
+  select(/Active examination/, "ex");
+  select("Exam fee (KES)", "240.50");
+  await click("Issue invoice");
+  await waitFor(() =>
+    expect(client.post).toHaveBeenCalledWith("/school/students/l/fees", {
+      kind: "EXAM",
+      amount: 24050,
+      examination_id: "ex",
+    }),
+  );
+});

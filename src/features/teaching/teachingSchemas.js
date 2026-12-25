@@ -5,6 +5,12 @@ const optionalContact = z.preprocess(
   (value) => (value === "" ? null : value),
   z.string().trim().email().max(254).toLowerCase().nullable().optional(),
 );
+const whatsappNumber = z.string().trim().max(32)
+  .transform(value => value.replace(/[ ()-]/g, "").replace(/^0([17][0-9]{8})$/, "+254$1").replace(/^254([17][0-9]{8})$/, "+254$1"))
+  .refine(value => /^[+][1-9][0-9]{7,14}$/.test(value) && (!value.startsWith("+254") || /^[+]254[17][0-9]{8}$/.test(value)),
+    "Use a Kenyan mobile number or include the international prefix (+).")
+  .nullable().optional();
+
 const optionalCode = z.preprocess(
   (value) => (value === "" ? null : value),
   z.string().trim().min(1).max(50).transform((value) => value.toUpperCase()).nullable().optional(),
@@ -25,6 +31,7 @@ export const teachingSchemas = {
     last_name: trimmed(100),
     employee_number: optionalCode,
     email: optionalContact,
+    whatsapp_number: z.preprocess(value => typeof value === "string" && !value.trim() ? null : value, whatsappNumber),
     user_account_id: optionalUuid,
   }),
   subject: z.object({

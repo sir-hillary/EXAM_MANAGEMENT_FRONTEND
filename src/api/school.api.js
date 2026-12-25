@@ -1,3 +1,4 @@
+import { examinationsApi } from "./examinations.api.js";
 import client from "./client.js";
 import { academicApi } from "./academic.api.js";
 import { teachingApi } from "./teaching.api.js";
@@ -24,6 +25,8 @@ export function catalog(kind, parent) {
       return pages(async ({ page, limit }) => ({ data: await school(`plans?page=${page}&limit=${limit}`) }));
     case "term":
       return academicApi.term(parent).then((body) => body.data);
+    case "activeExams":
+      return pages((params) => examinationsApi.list({ ...params, status: "ACTIVE" }));
     case "subjects":
       return pages(teachingApi.subjects);
     case "teacherClasses":

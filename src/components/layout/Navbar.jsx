@@ -13,6 +13,7 @@ import { ChangePasswordModal } from "../ui/ChangePasswordModal";
 const ROUTE_LABELS = {
   "/dashboard":        "Dashboard",
   "/students": "Students & admissions",
+  "/finance": "Finance",
   "/academic-admin":   "Academic administration",
   "/teaching":         "Teaching & staff",
   "/examinations":     "Examination management",

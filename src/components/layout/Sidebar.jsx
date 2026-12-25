@@ -2,6 +2,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useEffect, useRef } from "react";
 import {
   LayoutDashboard,
+  Wallet,
   UsersRound,
   School,
   BookOpen,
@@ -74,6 +75,7 @@ const navSections = [
     roles: ADMIN,
     items: [
       { to: "/students", label: "Students & admissions", icon: UsersRound, roles: ADMIN },
+      { to: "/finance", label: "Finance", icon: Wallet, roles: ADMIN },
       { to: "/academic-admin", label: "Academic administration", icon: School, roles: ADMIN },
       { to: "/teaching", label: "Teaching & staff", icon: Link2, roles: ADMIN },
     ],

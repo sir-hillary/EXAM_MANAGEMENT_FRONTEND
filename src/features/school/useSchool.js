@@ -21,7 +21,7 @@ export function useSave() {
     gcTime: 0,
     onSuccess: async () => {
       await Promise.all(
-        ["school", "academic", "attendance", "dashboard", "identity"].map((key) =>
+        ["school", "academic", "attendance", "dashboard", "identity", "examinations", "assessment-paper"].map((key) =>
           client.invalidateQueries({ queryKey: [key] }),
         ),
       );

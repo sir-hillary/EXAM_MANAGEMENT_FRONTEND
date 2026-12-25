@@ -15,6 +15,7 @@ export const examinationsApi = {
   get: (id) => get(examination(id)),
   create: (body) => post("/examinations", body),
   update: (id, body) => patch(examination(id), body),
+  setClearance: (id, policy) => patch(`${examination(id)}/clearance`, { policy }),
   activate: (id) => post(`${examination(id)}/activate`),
   close: (id) => post(`${examination(id)}/close`),
 

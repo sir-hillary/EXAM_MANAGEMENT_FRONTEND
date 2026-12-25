@@ -191,6 +191,14 @@ describe("teacher assessment workflow", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
+  it("locks only pending learners during mark entry", async () => {
+    assessmentsApi.roster.mockResolvedValue(page([{ ...learnerRows[0], fee_cleared: false }, learnerRows[1]]));
+    renderPaper();
+    await screen.findByText("Fee clearance pending");
+    expect(screen.getByLabelText("Assessment outcome for A-001").disabled).toBe(true);
+    expect(screen.getByLabelText("Marks for A-002").disabled).toBe(false);
+  });
+
   it("restores the backend roster and saves a single exempt outcome with its required reason", async () => {
     const user = userEvent.setup();
     const { queryClient } = renderPaper();

@@ -24,7 +24,7 @@ vi.mock("../src/api/teaching.api.js", () => ({
 }));
 vi.mock("../src/api/examinations.api.js", () => ({
   examinationsApi: {
-    list: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn(), activate: vi.fn(), close: vi.fn(),
+    setClearance: vi.fn(), list: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn(), activate: vi.fn(), close: vi.fn(),
     classes: vi.fn(), addClass: vi.fn(), removeClass: vi.fn(),
     subjects: vi.fn(), addSubject: vi.fn(), papers: vi.fn(), createPaper: vi.fn(), updatePaper: vi.fn(),
     weights: vi.fn(), weightScheme: vi.fn(), createWeightScheme: vi.fn(),
@@ -154,6 +154,15 @@ describe("examination management", () => {
     await user.type(within(dialog).getByLabelText("Examination title"), "Term assessment");
     await user.click(within(dialog).getByRole("button", { name: "Save examination" }));
     expect(await within(dialog).findByText("Year is closed")).toBeTruthy();
+  });
+
+  it("lets administrators require both fees for an active examination", async () => {
+    const user = userEvent.setup();
+    examinationsApi.get.mockResolvedValue({ data: { ...examination, status: "ACTIVE", fee_clearance_policy: "NONE" } });
+    mount(`/examinations/${examId}`);
+    await user.selectOptions(await screen.findByLabelText("Required fees"), "BOTH");
+    await user.click(screen.getByRole("button", { name: "Save clearance" }));
+    await waitFor(() => expect(examinationsApi.setClearance).toHaveBeenCalledWith(examId, "BOTH"));
   });
 
   it("updates metadata and confirms lifecycle transitions before calling the backend", async () => {

@@ -1,3 +1,4 @@
+import { TeacherInvitations } from "./TeacherInvitations";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -126,6 +127,7 @@ function TeacherForm({ record, onClose }) {
       last_name: record?.last_name ?? "",
       employee_number: record?.employee_number ?? "",
       email: record?.email ?? "",
+      whatsapp_number: record?.whatsapp_number ?? "",
       user_account_id: record?.user_account_id ?? "",
     },
   });
@@ -139,8 +141,10 @@ function TeacherForm({ record, onClose }) {
         <Field name="last_name" label="Last name" register={register} errors={errors} maxLength={100} required />
         <Field name="employee_number" label="Employee number (optional)" register={register} errors={errors} maxLength={50} />
         <Field name="email" label="Profile contact email (optional)" register={register} errors={errors} type="email" maxLength={254} />
+        <Field name="whatsapp_number" label="WhatsApp number (optional)" type="tel" register={register} errors={errors} maxLength={32} />
+        <p className="-mt-3 text-xs text-slate-600">Use 07XX XXX XXX, 01XX XXX XXX or an international number starting with +. Leave blank to choose a chat manually.</p>
         <Field name="user_account_id" label="Existing canonical teacher account UUID (optional)" register={register} errors={errors} maxLength={36} />
-        <p className="-mt-3 text-xs text-slate-600">Link only an existing active account with the teacher role. The API does not provide account lookup or account-activation workflows.</p>
+        <p className="-mt-3 text-xs text-slate-600">Link only an existing active account with the teacher role. Leave blank to invite a new teacher from the directory.</p>
         <ErrorMessage error={mutation.error} />
         <div className="flex flex-wrap gap-2">
           <button className="btn-primary" disabled={mutation.isPending}>{mutation.isPending ? "Saving…" : "Save profile"}</button>
@@ -214,6 +218,7 @@ function TeacherDetail({ teacher, onClose }) {
         <dl className="grid gap-3 sm:grid-cols-2">
           <DetailItem label="Name" value={nameOf(row)} />
           <DetailItem label="Employee number" value={row.employee_number || "Not recorded"} />
+          <DetailItem label="WhatsApp" value={row.whatsapp_number || "Not recorded"} />
           <DetailItem label="Profile contact email" value={row.email || "Not recorded"} />
           <DetailItem label="Teacher profile" value={statusLabel(row.is_active)} />
           <DetailItem label="Login account" value={row.user_account_id ? `Linked · ${shortId(row.user_account_id)}` : "No linked login account"} />
@@ -247,6 +252,8 @@ function DetailItem({ label, value }) {
 }
 
 function TeacherDirectory() {
+  const [selected, setSelected] = useState([]);
+  const [inviting, setInviting] = useState(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -275,14 +282,24 @@ function TeacherDirectory() {
     </div>
     {query.isLoading && <p role="status">Loading teacher directory…</p>}
     <ErrorMessage error={query.error} />
+    {inviting && <TeacherInvitations teachers={inviting} onClose={() => { setInviting(null); setSelected([]); }} />}
+    {selected.length > 0 && <div className="flex items-center gap-3">
+      <button className="btn-primary" onClick={() => setInviting(selected)}>Prepare WhatsApp links ({selected.length})</button>
+      <button className="btn-secondary" onClick={() => setSelected([])}>Clear selection</button>
+    </div>}
     {query.isSuccess && <>
       <DataTable data={rows} emptyMessage="No teacher profiles match these filters." columns={[
+        { key: "invite", header: "Select", render: (row) => <input type="checkbox" aria-label={`Select ${nameOf(row)} for invitation`}
+          checked={selected.some(t => t.id === row.id)}
+          disabled={!row.is_active || (selected.length >= 25 && !selected.some(t => t.id === row.id))}
+          onChange={event => setSelected(event.target.checked ? [...selected, row] : selected.filter(t => t.id !== row.id))} /> },
         { key: "name", header: "Teacher", render: (row) => <span className="font-medium">{nameOf(row)}</span> },
         { key: "employee_number", header: "Employee number", render: (row) => row.employee_number || "—" },
         { key: "email", header: "Profile email", render: (row) => row.email || "—" },
         { key: "account", header: "Login account", render: (row) => row.user_account_id ? `Linked · ${shortId(row.user_account_id)}` : "Not linked" },
         { key: "is_active", header: "Profile status", render: (row) => statusLabel(row.is_active) },
       ]} actions={(row) => <>
+        {row.is_active && <button className="btn-secondary !px-2 !py-1" onClick={() => setInviting([row])}>{row.user_account_id ? "Share sign-in" : "Invite"}</button>}
         <button type="button" className="btn-secondary !px-2 !py-1" onClick={() => setDetail(row)}>View</button>
         <button type="button" className="btn-secondary !px-2 !py-1" onClick={() => setForm(row)}>Edit</button>
         {row.is_active

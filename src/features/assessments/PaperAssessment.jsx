@@ -382,6 +382,12 @@ export default function PaperAssessment() {
       {actionError ? <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{actionError}</p> : null}
       {successMessage ? <p role="status" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"><Check size={16} aria-hidden="true" />{successMessage}</p> : null}
 
+      {roster.some((row) => row.fee_cleared === false) && (
+        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          You can save cleared learners individually. All learners must clear fees before submission.{" "}
+          <button type="button" className="font-semibold underline" onClick={() => rosterQuery.refetch()}>Refresh clearance</button>
+        </div>
+      )}
       <section aria-label="Learner assessments" className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -401,6 +407,7 @@ export default function PaperAssessment() {
           const draft = drafts[row.learner_id] ?? draftFromRecord(row);
           const errors = errorFor(draft);
           const isDirty = Boolean(drafts[row.learner_id]);
+          const pending = row.fee_cleared === false;
           const batchLimitReached = dirtyCount >= 500 && !isDirty;
           const outcome = draft.assessment_outcome;
           return (
@@ -411,6 +418,12 @@ export default function PaperAssessment() {
                   <div className="min-w-0">
                     <h3 className="break-words font-semibold text-slate-950">{row.first_name} {row.last_name}</h3>
                     <p className="mt-0.5 text-sm font-medium text-slate-700">Admission: {row.admission_number}</p>
+                    {pending && <p className="mt-2 text-sm font-semibold text-amber-800">Fee clearance pending</p>}
+                    {pending && isDirty && <button type="button" className="text-sm underline" onClick={() => setDrafts((previous) => {
+                      const next = { ...previous };
+                      delete next[row.learner_id];
+                      return next;
+                    })}>Discard unsaved changes</button>}
                     <p className={`mt-2 text-xs font-semibold ${isDirty ? "text-amber-700" : row.assessment_outcome ? "text-emerald-700" : "text-slate-500"}`}>
                       {isDirty ? "Unsaved changes" : row.assessment_outcome ? "Saved draft" : "Not entered"}
                     </p>
@@ -423,7 +436,7 @@ export default function PaperAssessment() {
                     <select
                       aria-label={`Assessment outcome for ${row.admission_number}`}
                       value={outcome}
-                      disabled={!canEdit || saving || batchLimitReached}
+                      disabled={!canEdit || pending || saving || batchLimitReached}
                       onChange={(event) => updateDraft(row, "assessment_outcome", event.target.value)}
                       className="mt-1.5 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-100"
                     >
@@ -448,7 +461,7 @@ export default function PaperAssessment() {
                         aria-label={`Marks for ${row.admission_number}`}
                         value={outcome === "ABSENT" ? "0" : draft.marks_obtained}
                         readOnly={outcome === "ABSENT"}
-                        disabled={!canEdit || saving || batchLimitReached || outcome === "ABSENT"}
+                        disabled={!canEdit || pending || saving || batchLimitReached || outcome === "ABSENT"}
                         onChange={(event) => updateDraft(row, "marks_obtained", event.target.value)}
                         onKeyDown={(event) => handleMarksEnter(event, index)}
                         className={`mt-1.5 min-h-11 w-full rounded-lg border px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100 ${errors.marks_obtained ? "border-red-400" : "border-slate-300"}`}
@@ -466,7 +479,7 @@ export default function PaperAssessment() {
                         value={draft.reason}
                         maxLength={1000}
                         rows={2}
-                        disabled={!canEdit || saving || batchLimitReached}
+                        disabled={!canEdit || pending || saving || batchLimitReached}
                         onChange={(event) => updateDraft(row, "reason", event.target.value)}
                         className={`mt-1.5 w-full rounded-lg border p-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100 ${errors.reason ? "border-red-400" : "border-slate-300"}`}
                       />
@@ -480,7 +493,7 @@ export default function PaperAssessment() {
                   <button type="button" onClick={() => setHistoryLearner(row)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                     <Clock3 size={15} aria-hidden="true" /> History
                   </button>
-                  {canEdit ? (
+                  {canEdit && !pending ? (
                     <button
                       type="button"
                       onClick={() => saveOne(row)}
@@ -516,7 +529,7 @@ export default function PaperAssessment() {
               <button type="button" onClick={saveAll} disabled={dirtyCount === 0 || hasInvalidDraft || saving} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40">
                 <Save size={16} aria-hidden="true" /> Save all drafts{dirtyCount ? ` (${dirtyCount})` : ""}
               </button>
-              <button type="button" onClick={() => { setActionError(""); setShowSubmitConfirmation(true); }} disabled={dirtyCount > 0 || saving || totalRoster === 0 || statusValue === "SUBMITTED"} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40">
+              <button type="button" onClick={() => { setActionError(""); setShowSubmitConfirmation(true); }} disabled={dirtyCount > 0 || saving || roster.some((row) => row.fee_cleared === false) || totalRoster === 0 || statusValue === "SUBMITTED"} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40">
                 <Send size={16} aria-hidden="true" /> Submit paper
               </button>
             </div>
