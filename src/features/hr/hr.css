@@ -1,0 +1,57 @@
+.hr-home {
+  color: #10263f;
+  overflow-wrap: anywhere;
+}
+.hr-home label,
+.hr-fields label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.hr-fields {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.hr-fields :is(input, textarea, select) {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.65rem;
+  padding: 0.6rem;
+  background: white;
+  width: 100%;
+  min-width: 0;
+  font-weight: 400;
+}
+.hr-fields textarea {
+  min-height: 6rem;
+}
+.hr-home :is(input, select, button),
+.hr-fields :is(input, select, button) {
+  min-height: 44px;
+}
+.hr-home [role="tablist"] {
+  background: #e7eef5;
+  padding: 0.3rem;
+  border-radius: 1rem;
+}
+.hr-home [role="tab"] {
+  border: 0;
+  border-radius: 0.75rem;
+}
+.hr-home [aria-selected="true"] {
+  background: #12345a;
+  color: white;
+}
+@media (max-width: 40rem) {
+  .hr-home label,
+  .hr-home [role="tabpanel"] > div:first-child > .btn-primary {
+    width: 100%;
+  }
+  .hr-home :is(input, select),
+  .hr-fields :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+}

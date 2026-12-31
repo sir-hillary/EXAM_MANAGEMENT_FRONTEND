@@ -1,3 +1,4 @@
+import "../daily.css";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -66,7 +67,7 @@ export default function NotificationInbox() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="daily-home space-y-5">
       <PageHeader
         title="Notifications"
         description="Announcements addressed to you."
@@ -95,7 +96,7 @@ export default function NotificationInbox() {
             />
             Unread only
           </label>
-          <span className="inline-flex items-center gap-1.5 text-xs text-gray-500">
+          <span className="daily-pill inline-flex items-center gap-1.5">
             <BellRing size={14} aria-hidden /> {unreadCount} unread
           </span>
           <input
@@ -124,7 +125,7 @@ export default function NotificationInbox() {
           <>
             <ul className="divide-y divide-gray-100">
               {notifications.map((row) => (
-                <li key={row.notification_id}>
+                <li key={row.notification_id} className="daily-message" data-unread={!row.read_at}>
                   <button
                     type="button"
                     className="w-full text-left px-2 py-3 hover:bg-gray-50 rounded-lg"
@@ -138,14 +139,14 @@ export default function NotificationInbox() {
                       />
                       <span className="min-w-0 flex-1">
                         <span
-                          className={`block truncate text-sm ${row.read_at ? "text-gray-700" : "font-semibold text-gray-900"}`}
+                          className={`block break-words text-sm ${row.read_at ? "text-gray-700" : "font-semibold text-gray-900"}`}
                         >
                           {row.title}
                         </span>
-                        <span className="block truncate text-sm text-gray-500">
+                        <span className="line-clamp-2 text-sm text-gray-600">
                           {row.body}
                         </span>
-                        <span className="mt-0.5 block text-xs text-gray-400">
+                        <span className="mt-0.5 block text-xs text-gray-600">
                           {formatTimestamp(row.published_at)}
                           {" · "}
                           {row.read_at ? `Read ${formatTimestamp(row.read_at)}` : "Unread"}

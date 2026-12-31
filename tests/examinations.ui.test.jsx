@@ -72,6 +72,7 @@ function mount(path = "/examinations") {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/examinations" element={<ExaminationManagement />} />
+        <Route path="/examinations/division/:id" element={<p>Division plan destination</p>} />
         <Route path="/examinations/:examinationId" element={<ExaminationDetail />} />
       </Routes>
     </MemoryRouter>
@@ -454,4 +455,28 @@ describe("examination navigation permissions", () => {
     expect(screen.queryByRole("link", { name: /Examinations/ })).toBeNull();
     expect(screen.getByText("Unauthorized")).toBeTruthy();
   });
+});
+
+it("routes a division row directly to its saved plan", async () => {
+  examinationsApi.list.mockResolvedValue(page([{ ...examination, workflow: "DIVISION" }]));
+  mount();
+  await userEvent.setup().click((await screen.findAllByRole("button", { name: "View division plan" }))[0]);
+  expect(await screen.findByText("Division plan destination")).toBeTruthy();
+  expect(examinationsApi.get).not.toHaveBeenCalled();
+});
+
+it("redirects old division bookmarks before showing class actions", async () => {
+  examinationsApi.get.mockResolvedValue({ data: { ...examination, workflow: "DIVISION" } });
+  mount("/examinations/" + examId);
+  expect(await screen.findByText("Division plan destination")).toBeTruthy();
+  expect(examinationsApi.activate).not.toHaveBeenCalled();
+});
+
+it("filters the examination directory by workflow on the server", async () => {
+  const u = userEvent.setup();
+  mount();
+  await u.click(screen.getByRole("button", { name: "Division only" }));
+  await waitFor(() => expect(examinationsApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ workflow: "DIVISION", page: 1 })));
+  await u.click(screen.getByRole("button", { name: "All exams" }));
+  expect(examinationsApi.list.mock.calls.at(-1)[0].workflow).toBeUndefined();
 });

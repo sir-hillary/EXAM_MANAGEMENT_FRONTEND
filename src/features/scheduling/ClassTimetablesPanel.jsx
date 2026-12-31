@@ -170,7 +170,8 @@ function TimetableDetailDialog({ timetableId, isAdmin, onClose }) {
 
   return (
     <>
-      <Dialog title={timetable ? labelOrId(timetable.class_name, timetable.class_id) : "Class timetable"} onClose={onClose} width="xl">
+      <Dialog title={timetable ? labelOrId(timetable.class_name, timetable.class_id) : "Class timetable"} onClose={onClose} width="xl"
+        headerAction={<button type="button" className="btn-secondary min-h-11" onClick={onClose}>Close</button>}>
         {detailQuery.isLoading && <p role="status" className="text-sm text-slate-500">Loading timetable…</p>}
         <LoadError query={detailQuery} />
         {actionError && (
@@ -387,7 +388,7 @@ export default function ClassTimetablesPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="schedule-panel flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap gap-3" aria-label="Timetable filters">
           <label className="text-sm">
             <span className="mb-1 block font-medium text-slate-700">Class</span>
@@ -437,7 +438,7 @@ export default function ClassTimetablesPanel() {
 
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <table className="table-compact w-full min-w-[640px]">
+          <table className="schedule-records table-compact w-full min-w-[640px]">
             <thead>
               <tr>
                 <th>Class</th>
@@ -450,13 +451,13 @@ export default function ClassTimetablesPanel() {
             <tbody>
               {rows.map((timetable) => (
                 <tr key={timetable.id}>
-                  <td className="font-medium text-slate-800">{labelOrId(timetable.class_name, timetable.class_id)}</td>
-                  <td><StatusBadge status={timetable.status} /></td>
-                  <td>
+                  <td data-label="Class" className="font-medium text-slate-800">{labelOrId(timetable.class_name, timetable.class_id)}</td>
+                  <td data-label="Status"><StatusBadge status={timetable.status} /></td>
+                  <td data-label="Effective">
                     {timetable.effective_from || "—"} to {timetable.effective_to || "open-ended"}
                   </td>
-                  <td>{typeof timetable.entry_count === "number" ? timetable.entry_count : "—"}</td>
-                  <td>
+                  <td data-label="Entries">{typeof timetable.entry_count === "number" ? timetable.entry_count : "—"}</td>
+                  <td data-label="Actions">
                     <button
                       type="button"
                       className="btn-secondary inline-flex items-center gap-1.5"

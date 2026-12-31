@@ -1,3 +1,6 @@
+import ReadinessLink from "./ReadinessLink";
+import { ChartColumn } from "lucide-react";
+import "../examinations/examWorkspace.css";
 import { useMemo, useRef, useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -7,11 +10,12 @@ import {
   Copy,
   RotateCcw,
 } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { examinationResultsApi as api } from "../../api/examinationResults.api";
 import { examinationsApi } from "../../api/examinations.api.js";
 import { useAuth } from "../../context/AuthContext";
-import DataTable from "../../components/ui/DataTable";
+import ManagementDirectory from "../academic/ManagementDirectory";
+import Score from "./Score";
 import { resultActions, resultStatus } from "./resultRules";
 
 const ADMIN_ROLES = ["admin", "SCHOOL_ADMIN"];
@@ -127,7 +131,7 @@ function PaperSources({ sources }) {
   }
   return (
     <div className="mt-3 overflow-x-auto">
-      <table className="w-full min-w-[42rem] text-left text-xs">
+      <table className="paper-sources w-full min-w-[42rem] text-left text-xs">
         <thead className="text-slate-500">
           <tr>
             <th className="p-2">Subject / paper</th>
@@ -143,7 +147,7 @@ function PaperSources({ sources }) {
               key={`${source.assessment_id ?? "missing"}-${source.paper_id ?? index}`}
               className="border-t border-slate-100 align-top"
             >
-              <td className="p-2">
+              <td data-label="Subject / paper" className="p-2">
                 <span className="block">
                   Subject: {source.examination_subject_id ?? "—"}
                 </span>
@@ -151,7 +155,7 @@ function PaperSources({ sources }) {
                   Paper: {source.paper_id ?? "Not configured"}
                 </span>
               </td>
-              <td className="p-2">
+              <td data-label="Assessment" className="p-2">
                 {source.assessment_outcome ?? "No assessment"}
                 {source.reason && (
                   <span className="block text-slate-500">
@@ -159,12 +163,12 @@ function PaperSources({ sources }) {
                   </span>
                 )}
               </td>
-              <td className="p-2">
+              <td data-label="Marks" className="p-2">
                 {source.marks_obtained == null
                   ? "—"
                   : `${source.marks_obtained} / ${source.configured_maximum_marks ?? source.maximum_marks_snapshot ?? "—"}`}
               </td>
-              <td className="p-2">
+              <td data-label="Paper submission" className="p-2">
                 {source.paper_submission_status ?? "Not submitted"}
                 <span className="block text-slate-500">
                   {source.assessment_submission_status ??
@@ -176,7 +180,7 @@ function PaperSources({ sources }) {
                   </time>
                 )}
               </td>
-              <td className="p-2">
+              <td data-label="Assessment version" className="p-2">
                 {source.assessment_version ?? "—"}
                 {source.assessment_updated_at && (
                   <time className="block text-slate-500">
@@ -516,6 +520,7 @@ async function loadRosterDirectory(examinationId, classId) {
 }
 
 export default function ResultReview() {
+  const layout = useState(true);
   const queryClient = useQueryClient();
   const { role, roles = [] } = useAuth();
   const [searchParams] = useSearchParams();
@@ -537,7 +542,7 @@ export default function ResultReview() {
   const [shareMessage, setShareMessage] = useState("");
   const exams = useQuery({
     queryKey: ["result-review", "exams", examPage],
-    queryFn: () => examinationsApi.list({ page: examPage, limit: 20 }),
+    queryFn: () => examinationsApi.list({ page: examPage, limit: 20, workflow: "CLASS" }),
     enabled: isAdmin,
   });
   const classes = useQuery({
@@ -650,7 +655,7 @@ export default function ResultReview() {
     {
       key: "percentage",
       header: "Percentage",
-      render: (row) => (row.percentage == null ? "—" : `${row.percentage}%`),
+      render: (row) => <Score value={row.percentage} />,
     },
     {
       key: "version_number",
@@ -697,7 +702,7 @@ export default function ResultReview() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
+    <div className="exam-workspace mx-auto max-w-7xl space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-teal-700">
@@ -712,6 +717,8 @@ export default function ResultReview() {
               : "Review backend calculations and manage each result version independently within the selected examination class."}
           </p>
         </div>
+        {isAdmin && <Link className="btn-primary" to="/division-results">Division results</Link>}
+        {isAdmin && <Link className="btn-secondary" to="/term-results">Term results</Link>}
         <ClipboardList
           aria-hidden="true"
           className="hidden text-blue-700 sm:block"
@@ -811,6 +818,7 @@ export default function ResultReview() {
         </section>
       ) : null}
 
+      {isAdmin && exam && classId && <ReadinessLink key={exam+classId} exam={exam} classId={classId} />}
       {isAdmin && exam && classId && subject && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
           <div>
@@ -1038,7 +1046,7 @@ export default function ResultReview() {
             {isAdmin && <QueryNotice query={roster} />}
             <QueryNotice query={results} />
             {results.isSuccess && (
-              <DataTable
+              <ManagementDirectory layout={layout} primary="learner_id" icon={ChartColumn} meta={results.data?.meta}
                 columns={columns}
                 data={rows}
                 keyField="result_record_id"

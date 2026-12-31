@@ -1,0 +1,217 @@
+.schedule-home {
+  color: #123252;
+  min-width: 0;
+}
+.schedule-home > header {
+  border-left: 4px solid #0d9488;
+  padding-left: 1rem;
+}
+.schedule-home h1 {
+  font-size: clamp(1.45rem, 3vw, 1.9rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #102b48;
+}
+.schedule-home [role="tablist"],
+.day-focus {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+  background: #e7eef5;
+  padding: 0.3rem;
+  border-radius: 1rem;
+  gap: 0.25rem;
+}
+.schedule-home [role="tab"],
+.day-focus button {
+  min-height: 44px;
+  white-space: normal;
+  border-radius: 0.75rem;
+  border: none;
+  font-weight: 600;
+  color: #415670;
+  padding: 0.35rem;
+}
+.schedule-home [role="tab"][aria-selected="true"],
+.day-focus button[aria-pressed="true"] {
+  background: #12345a;
+  color: white;
+}
+.day-focus {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+}
+.day-focus button {
+  flex: 1 0 auto;
+}
+.day-focus span {
+  background: #fff;
+  color: #0f766e;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.5rem;
+}
+.schedule-panel {
+  min-width: 0;
+  padding: 1rem;
+  background: white;
+  border: 1px solid #dae4ef;
+  border-radius: 1rem;
+  box-shadow: 0 3px 10px #12345a06;
+  overflow-wrap: anywhere;
+}
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.calendar-days > span {
+  padding: 0.5rem 0;
+  color: #52657d;
+  font-weight: 600;
+}
+.calendar-days button {
+  background: #f3f7fc;
+  border-radius: 0.65rem;
+  min-height: 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+.calendar-days button:hover {
+  background: #dfebfa;
+}
+.calendar-days button[aria-current="date"] {
+  outline: 2px solid teal;
+  outline-offset: -2px;
+}
+.calendar-days button[aria-pressed="true"] {
+  background: #12345a;
+  color: white;
+}
+.calendar-days b {
+  font-size: 0.7rem;
+  display: inline-block;
+  border-radius: 0.4rem;
+  padding: 0.05rem 0.22rem;
+}
+.brush-bar {
+  background: #edf3f9;
+  padding: 0.55rem;
+  border-radius: 1rem;
+}
+.brush-bar input {
+  flex: 1 1 10rem;
+  background: white;
+}
+.builder-save {
+  z-index: 12;
+}
+.schedule-records tbody tr:hover {
+  background: #f1f8fc;
+}
+.schedule-records td:first-child {
+  font-weight: 600;
+}
+@media (max-width: 48rem) {
+  .schedule-home :is(button, select),
+  .builder-tools button,
+  .builder-save button,
+  .coverage-table button {
+    min-height: 44px;
+  }
+  .schedule-home [role="tab"] {
+    font-size: 0.77rem;
+  }
+  .schedule-home [aria-label$="filters"] label,
+  .schedule-home [aria-label$="filters"] {
+    width: 100%;
+    min-width: 0;
+  }
+  .schedule-home :is(select, input),
+  .builder-tools input {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+  }
+  .schedule-home .schedule-panel {
+    padding: 0.65rem;
+  }
+  .calendar-days {
+    gap: 0.15rem;
+  }
+  .calendar-days button {
+    min-height: 3.45rem;
+    border-radius: 0.45rem;
+  }
+  .calendar-days b {
+    font-size: 0.62rem;
+    padding: 0.05rem 0.14rem;
+  }
+  .schedule-records,
+  .coverage-table {
+    display: block;
+    min-width: 0;
+  }
+  :is(.schedule-records, .coverage-table) thead {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    width: 1px;
+    overflow: hidden;
+  }
+  :is(.schedule-records, .coverage-table) tbody {
+    display: block;
+  }
+  :is(.schedule-records, .coverage-table) tbody tr {
+    display: block;
+    padding: 0.6rem;
+    margin: 0.45rem;
+    border: 1px solid #dbe4ef;
+    border-radius: 0.85rem;
+  }
+  :is(.schedule-records, .coverage-table) tbody td {
+    display: flex;
+    gap: 0.6rem;
+    justify-content: space-between;
+    align-items: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: right;
+    padding: 0.4rem;
+  }
+  :is(.schedule-records, .coverage-table) tbody td:before {
+    content: attr(data-label);
+    text-align: left;
+    color: #52657d;
+    font-size: 0.75rem;
+  }
+  :is(.schedule-records, .coverage-table) tbody tr > :first-child {
+    background: #edf4fa;
+    border-radius: 0.5rem;
+  }
+  .builder-tools .brush-bar button {
+    flex: 1 0 auto;
+    padding: 0.4rem;
+    font-size: 0.8rem;
+  }
+  .builder-save button {
+    flex: 1;
+    padding: 0.3rem;
+    font-size: 0.76rem;
+    white-space: normal;
+  }
+  .builder-save span {
+    width: 100%;
+  }
+  .day-focus button {
+    flex: 1 1 20%;
+    font-size: 0.75rem;
+    padding: 0.2rem;
+  }
+}

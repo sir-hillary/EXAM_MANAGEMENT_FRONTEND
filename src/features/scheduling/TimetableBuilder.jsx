@@ -1,3 +1,4 @@
+import DayFocus from "./DayFocus";
 import { useEffect, useRef, useState } from "react";
 import WeeklyCoverage from "./WeeklyCoverage.jsx";
 import { Maximize2, Minimize2 } from "lucide-react";
@@ -14,7 +15,10 @@ const slotLabel = slot => `${formatWeekday(slot.day_of_week)} period ${slot.peri
 function EditorGrid({ fullscreen, draft, changed, flagged, times, setTimes, rows, weekends, source, setSource, mode, edit }) {
   const drag = useRef(null);
   const [range, setRange] = useState(null);
-  const days = Array.from({ length: weekends ? 7 : 5 }, (_, i) => i + 1);
+  const [dayFilter, setDayFilter] = useState(0);
+  const allDays = Array.from({ length: weekends ? 7 : 5 }, (_, i) => i + 1);
+  const day = allDays.includes(dayFilter) ? dayFilter : 0;
+  const days = day ? [day] : allDays;
 
   function click(slot) {
     if (mode === "move" && !source && draft.has(slotKey(slot))) return setSource(slot);
@@ -22,6 +26,8 @@ function EditorGrid({ fullscreen, draft, changed, flagged, times, setTimes, rows
   }
 
   return (
+    <>
+    <DayFocus days={allDays} day={day} onChange={setDayFilter} entries={[...draft.values()]} />
     <div className={`overflow-auto rounded-xl border border-slate-200 ${fullscreen ? "max-h-[70dvh]" : "max-h-[48vh]"}`}>
       <table className="w-full table-fixed border-separate border-spacing-0 text-left text-xs" style={{ minWidth: 120 + days.length * 132 }}>
         <caption className="sr-only">Editable weekly timetable</caption>
@@ -96,6 +102,7 @@ function EditorGrid({ fullscreen, draft, changed, flagged, times, setTimes, rows
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 
@@ -104,6 +111,7 @@ export default function TimetableBuilder({ initial, current, onClose }) {
   const entries = initial.entries ?? [];
   const [original] = useState(() => indexEntries(entries));
   const [history, setHistory] = useState([original]);
+  const [redo, setRedo] = useState([]);
   const draft = history.at(-1);
   const [times, setTimes] = useState(() => periodTimes(entries));
   const [rows, setRows] = useState(Math.max(1, ...entries.map(entry => entry.period)));
@@ -158,6 +166,7 @@ export default function TimetableBuilder({ initial, current, onClose }) {
       if (!operationsFor(draft, next).length) { setError(""); return; }
       if (operationsFor(original, next).length > 100) throw new Error("Save up to 100 changed slots at a time.");
       resetFeedback();
+      setRedo([]);
       setHistory([...history.slice(-99), next]);
     } catch (reason) {
       preview.reset();
@@ -198,13 +207,13 @@ export default function TimetableBuilder({ initial, current, onClose }) {
         </button>
       }>
       {stale && <p role="alert" className="rounded bg-amber-50 p-3 text-sm">The timetable has changed. Your edits are still shown. Close and reopen the builder to load the latest version.</p>}
-      <fieldset disabled={pending || Boolean(stale)} className="min-w-0 space-y-3">
+      <fieldset disabled={pending || Boolean(stale)} className="builder-tools min-w-0 space-y-3">
         {palette.isLoading ? <p role="status">Loading teacher palette…</p> : palette.isError ?
           <p role="alert">Unable to load the teacher palette. <button type="button" className="underline" onClick={() => palette.refetch()}>Retry</button></p> :
           !stale && <TeacherPalette painting offerings={offerings} selected={brush && selected} onSelect={key => {
             setMode("paint"); setSource(null); setSelected(key);
           }} />}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="brush-bar flex flex-wrap items-center gap-2">
           {["paint", "move", "erase"].map(tool => (
             <button key={tool} type="button" aria-pressed={mode === tool}
               className={mode === tool ? "btn-primary" : "btn-secondary"}
@@ -213,7 +222,9 @@ export default function TimetableBuilder({ initial, current, onClose }) {
             </button>
           ))}
           <button type="button" className="btn-secondary" disabled={history.length < 2}
-            onClick={() => { resetFeedback(); setHistory(history.slice(0, -1)); }}>Undo</button>
+            onClick={() => { resetFeedback(); setRedo([...redo, draft]); setHistory(history.slice(0, -1)); }}>Undo</button>
+          <button type="button" className="btn-secondary" disabled={!redo.length}
+            onClick={() => { resetFeedback(); setHistory([...history, redo.at(-1)]); setRedo(redo.slice(0, -1)); }}>Redo</button>
           <input aria-label="Brush venue" placeholder="Venue (optional)" maxLength={200} value={venue}
             onChange={event => setVenue(event.target.value)} className="min-w-0 rounded-md border border-slate-300 p-2 text-sm" />
         </div>
@@ -240,7 +251,7 @@ export default function TimetableBuilder({ initial, current, onClose }) {
         <WeeklyCoverage coverage={result.coverage} proposed />
       )}
       {result?.valid && !failure && !stale && <p role="status" className="text-sm text-teal-800">No conflicts found. Saving checks availability again.</p>}
-      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white py-3">
+      <div className="builder-save sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white py-3">
         <span className="mr-auto text-sm" role="status">{operations.length} of 100 slots changed</span>
         <button type="button" className="btn-secondary" disabled={pending} onClick={close}>Close builder</button>
         <button type="button" className="btn-secondary" disabled={pending || !dirty || stale} onClick={() => submit(false)}>

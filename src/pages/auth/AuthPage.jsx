@@ -1,9 +1,13 @@
+import InstallApp from "../../pwa/InstallApp";
+import { useCountdown } from "../../hooks/useCountdown";
+import { waitLabel } from "../../api/retry";
+import { useSchoolBrand } from "../../schoolConfig";
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, GraduationCap, ClipboardCheck, CalendarCheck, Megaphone } from "lucide-react";
+import { Eye, EyeOff, GraduationCap, UsersRound, Wallet, ClipboardCheck, CalendarCheck, Megaphone } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
 const loginSchema = z.object({
@@ -12,16 +16,21 @@ const loginSchema = z.object({
 });
 
 const capabilities = [
+  { icon: UsersRound, label: "Students & admissions" },
+  { icon: Wallet, label: "Fees & payments" },
   { icon: ClipboardCheck, label: "Examinations & results" },
   { icon: CalendarCheck, label: "Attendance management" },
   { icon: Megaphone, label: "School communications" },
 ];
 
 export default function AuthPage() {
+  const { name: schoolName, motto, logo } = useSchoolBrand();
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
+  const [deadline, setDeadline] = useState(0);
+  const wait = useCountdown(deadline);
   const [serverError, setServerError] = useState("");
   const {
     register,
@@ -30,11 +39,17 @@ export default function AuthPage() {
   } = useForm({ resolver: zodResolver(loginSchema) });
 
   const onSubmit = async ({ email, password }) => {
+    if (wait) return;
     setServerError("");
     try {
       await login(email, password);
-      navigate(location.state?.from?.pathname || "/dashboard", { replace: true });
+      const from = location.state?.from;
+      const destination = ["/readiness", "/result-review"].includes(from?.pathname)
+        ? { pathname: from.pathname, search: from.search }
+        : from?.pathname || "/dashboard";
+      navigate(destination, { replace: true });
     } catch (error) {
+      if (error.retryAt) setDeadline(error.retryAt);
       setServerError(error.message || "Unable to sign in. Please try again.");
     }
   };
@@ -46,24 +61,23 @@ export default function AuthPage() {
         <div>
           <div className="flex items-center gap-3">
             <div className="rounded-xl bg-gold p-2.5 text-navy-950">
-              <GraduationCap size={24} aria-hidden="true" />
+              {logo ? <img src={logo} alt="" className="size-9 object-contain" /> : <GraduationCap size={24} aria-hidden="true" />}
             </div>
             <div>
-              <p className="font-bold text-white">Mukuru Outreach Academy</p>
-              <p className="text-sm text-slate-400">Exam Management System</p>
+              <p className="font-bold text-white wrap-anywhere">{schoolName}</p>
+              <p className="text-sm text-slate-300 wrap-anywhere">{motto || "School portal"}</p>
             </div>
           </div>
 
-          <h2 className="mt-16 text-3xl font-bold leading-tight text-white xl:text-4xl">
-            School examinations,<br />managed in one place.
+          <h2 className="mt-10 text-3xl font-bold leading-tight text-white xl:text-4xl">
+            One school,<br /><span className="text-gold">one shared portal.</span>
           </h2>
           <div className="mt-5 h-1 w-14 rounded-full bg-gold" aria-hidden="true" />
-          <p className="mt-5 max-w-md text-sm leading-relaxed text-slate-400">
-            Sign in with your school account to access examinations, results,
-            attendance and communications.
+          <p className="mt-5 max-w-md text-sm leading-relaxed text-slate-300 wrap-anywhere">
+            Sign in to see the tools and updates available to you at {schoolName}.
           </p>
 
-          <ul className="mt-10 space-y-4">
+          <ul className="mt-7 space-y-2.5">
             {capabilities.map(({ icon: Icon, label }) => (
               <li key={label} className="flex items-center gap-3 text-sm font-medium text-slate-200">
                 <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-navy-800 text-teal-300">
@@ -74,17 +88,17 @@ export default function AuthPage() {
             ))}
           </ul>
         </div>
-        <p className="text-xs text-slate-500">Mukuru Outreach Academy</p>
+        <p className="text-xs text-slate-500">{schoolName}</p>
       </aside>
 
       {/* Mobile branding header */}
-      <div className="flex items-center gap-3 bg-navy-950 px-5 py-4 lg:hidden">
+      <div className="flex items-center gap-3 bg-navy-950 border-b-4 border-[var(--school-accent)] px-5 py-4 lg:hidden">
         <div className="rounded-lg bg-gold p-2 text-navy-950">
-          <GraduationCap size={20} aria-hidden="true" />
+          {logo ? <img src={logo} alt="" className="size-9 object-contain" /> : <GraduationCap size={20} aria-hidden="true" />}
         </div>
         <div>
-          <p className="text-sm font-bold text-white">Mukuru Outreach Academy</p>
-          <p className="text-xs text-slate-400">Exam Management System</p>
+          <p className="text-sm font-bold text-white wrap-anywhere">{schoolName}</p>
+          <p className="text-xs text-slate-300 wrap-anywhere">{motto || "School portal"}</p>
         </div>
       </div>
 
@@ -112,10 +126,11 @@ export default function AuthPage() {
               </div>
               {errors.password && <p role="alert" className="mt-1 text-sm text-red-700">{errors.password.message}</p>}
             </div>
-            <button type="submit" disabled={isSubmitting} className="btn-primary w-full py-2.5" aria-busy={isSubmitting || undefined}>
-              {isSubmitting ? "Signing in…" : "Sign in"}
+            <button type="submit" disabled={isSubmitting || wait > 0} className="btn-primary w-full py-2.5" aria-busy={isSubmitting || undefined}>
+              {wait ? "Try again in " + waitLabel(wait) : isSubmitting ? "Signing in…" : "Sign in"}
             </button>
           </form>
+          <InstallApp />
 
           <p className="mt-5 border-t border-slate-200 pt-4 text-xs leading-relaxed text-slate-600">
             First administrator? Ask the local system operator to bootstrap the initial school administrator before signing in. Account registration is restricted to administrators and is not public.

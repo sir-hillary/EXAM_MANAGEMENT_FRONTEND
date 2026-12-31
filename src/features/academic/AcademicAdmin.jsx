@@ -1,3 +1,5 @@
+import ManagementDirectory, { RecordState } from "./ManagementDirectory";
+import { CalendarDays, CalendarRange, Layers, GraduationCap, School, Users } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useForm, Controller } from "react-hook-form";
@@ -8,6 +10,16 @@ import { schemas } from "./academicSchemas.js";
 import { ConfirmAction, Dialog, ErrorMessage, Field, Pagination, RecordPicker } from "./AcademicCommon";
 import { useAcademicMutation } from "./useAcademicMutation.js";
 import LearnerDetail from "./LearnerDetail";
+
+const icons = { years: CalendarDays, terms: CalendarRange, divisions: Layers, grades: GraduationCap, classes: School, learners: Users };
+const hints = {
+  years: "Set the school calendar and manage year transitions.",
+  terms: "Select an academic year to manage its term dates.",
+  divisions: "Organize grade levels into school divisions.",
+  grades: "Select a division to manage grade levels and their order.",
+  classes: "Review class sizes and placements. A class can stand alone or include a stream in its name.",
+  learners: "Find a learner to review their profile and placement history.",
+};
 
 const configs = {
   years: { label: "Academic years", single: "year", detail: "year", create: "createYear", update: "updateYear", fields: ["code", "name", "starts_on", "ends_on"] },
@@ -127,7 +139,8 @@ function Detail({ kind, id, parentRecord, onClose, onEdit, onAction, onSaved }) 
   );
 }
 
-function RecordList({ kind, onSaved }) {
+export function RecordList({ kind, onSaved, initialParent = "" }) {
+  const layout = useState(true);
   const config = configs[kind];
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -135,7 +148,7 @@ function RecordList({ kind, onSaved }) {
   const [yearFilter, setYearFilter] = useState("");
   const [divisionFilter, setDivisionFilter] = useState("");
   const [gradeFilter, setGradeFilter] = useState("");
-  const [parent, setParent] = useState("");
+  const [parent, setParent] = useState(initialParent);
   const [detail, setDetail] = useState(null);
   const [edit, setEdit] = useState(null);
   const [action, setAction] = useState(null);
@@ -159,7 +172,10 @@ function RecordList({ kind, onSaved }) {
     ? [{ key: "admission_number", header: "Admission" }, { key: "first_name", header: "First name" }, { key: "last_name", header: "Last name" }]
     : [{ key: kind === "terms" ? "term_number" : "code", header: kind === "terms" ? "Number" : kind === "classes" ? "Year" : "Code", render: (row) => kind === "classes" ? row.academic_year_code : kind === "terms" ? row.term_number : row.code },
       { key: "name", header: "Name" }, ...(kind === "classes" ? [{ key: "grade_name", header: "Grade" }, { key: "active_learner_count", header: "Learners" }] : [])];
-  columns.push({ key: "state", header: "Status", render: (row) => row.status || (row.is_active ? "Active" : "Inactive") });
+  columns.push({ key: "state", header: "Status", render: (row) => <RecordState value={row.status || (row.is_active ? "Active" : "Inactive")} /> });
+  if (kind === "years" || kind === "terms") {
+    columns.splice(2, 0, { key: "starts_on", header: "Start date" }, { key: "ends_on", header: "End date" });
+  }
   const runAction = () => {
     const { row, verb } = action;
     if (kind === "years" || kind === "terms") return academicApi[kind === "years" ? "yearAction" : "termAction"](row.id, verb);
@@ -167,12 +183,13 @@ function RecordList({ kind, onSaved }) {
     return academicApi[config.update](row.id, { is_active: verb === "activate" });
   };
   return (
-    <div className="space-y-4">
+    <div className="management-panel space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">{config.label}</h2>
+        <div><h2 className="text-xl font-semibold">{config.label}</h2>
+        <p className="mt-1 text-sm text-slate-600">{hints[kind]}</p></div>
         <button className="btn-primary" disabled={!canCreate} onClick={() => setEdit({ create: true })}>Create {config.single}</button>
       </div>
-      {config.parent && <RecordPicker label={kind === "terms" ? "Academic year" : "Division"} kind={config.parent} value={parent} onChange={(value) => { setParent(value); setPage(1); }} />}
+      {config.parent && <RecordPicker label={kind === "terms" ? "Academic year" : "Division"} kind={config.parent} selectedRecord={parentRecord} value={parent} onChange={(value) => { setParent(value); setPage(1); }} />}
       <ErrorMessage error={parentQuery.error} />
       {parentRecord && !canCreate && <p className="text-gray-700">{kind === "terms" ? "Terms cannot be added to a closed year." : "Grades cannot be added to an inactive division."}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -195,7 +212,12 @@ function RecordList({ kind, onSaved }) {
       {query.isLoading && <p>Loading {config.label.toLowerCase()}…</p>}
       <ErrorMessage error={query.error} />
       {query.isSuccess && <>
-        <DataTable columns={columns} data={query.data.data} actions={(row) => <button className="btn-secondary" onClick={() => setDetail(row.id)}>View details</button>} />
+        <ManagementDirectory layout={layout} meta={query.data.meta} icon={icons[kind]} primary={kind === "learners" ? "admission_number" : "name"}
+          showCapacity={kind === "classes"}
+          reset={(search || status || yearFilter || divisionFilter || gradeFilter) && (() => {
+            setSearch(""); setStatus(""); setYearFilter(""); setDivisionFilter(""); setGradeFilter(""); setPage(1);
+          })}
+          columns={columns} data={query.data.data} actions={(row) => <button className="btn-secondary" onClick={() => setDetail(row.id)}>View details</button>} />
         <Pagination meta={query.data.meta} page={page} setPage={setPage} />
       </>}
       {detail && <Detail kind={kind} id={detail} parentRecord={parentRecord} onClose={() => setDetail(null)}
@@ -211,18 +233,20 @@ function RecordList({ kind, onSaved }) {
   );
 }
 
-export default function AcademicAdmin() {
-  const [kind, setKind] = useState("years");
+export default function AcademicAdmin({ section, division }) {
+  const [kind, setKind] = useState(["grades", "classes", "divisions"].includes(section) ? section : "years");
+  const initialParent = kind === "grades" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(division) ? division : "";
   const [message, setMessage] = useState("");
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-      <header><h1 className="text-2xl font-bold text-gray-900">Academic administration</h1>
+    <div className="management-home mx-auto max-w-7xl space-y-5">
+      <header><p className="text-xs font-bold uppercase tracking-widest text-teal-700">School structure</p>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Academic administration</h1>
         <p className="mt-1 text-gray-600">Manage academic structure, learner profiles and placements.</p></header>
       {message && <div role="status" className="rounded-md bg-green-50 p-3 text-green-800">{message}</div>}
-      <nav aria-label="Academic administration sections" className="flex flex-wrap gap-2">
-        {Object.entries(configs).map(([key, config]) => <button key={key} className={kind === key ? "btn-primary" : "btn-secondary"} aria-current={kind === key ? "page" : undefined} onClick={() => { setKind(key); setMessage(""); }}>{config.label}</button>)}
+      <nav aria-label="Academic administration sections" className="management-nav academic-nav">
+        {Object.entries(configs).map(([key, config]) => { const Icon = icons[key]; return <button key={key} aria-current={kind === key ? "page" : undefined} onClick={() => { setKind(key); setMessage(""); }}><Icon size={17} aria-hidden="true" />{config.label}</button>; })}
       </nav>
-      <RecordList key={kind} kind={kind} onSaved={setMessage} />
+      <RecordList key={kind} kind={kind} initialParent={initialParent} onSaved={setMessage} />
     </div>
   );
 }

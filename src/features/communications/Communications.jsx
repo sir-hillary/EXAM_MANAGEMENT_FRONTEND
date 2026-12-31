@@ -1,3 +1,5 @@
+import ManagementDirectory from "../academic/ManagementDirectory";
+import "../daily.css";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -45,6 +47,7 @@ export default function Communications() {
   const teacher = isTeacherRole(role, roles);
   const staff = admin || teacher;
 
+  const layout = useState(true);
   const [filters, setFilters] = useState({ page: 1, limit: 20, status: "", class_id: "", date_from: "", date_to: "" });
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -228,7 +231,7 @@ export default function Communications() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="daily-home space-y-5">
       <PageHeader
         title="Communications"
         description={
@@ -308,7 +311,11 @@ export default function Communications() {
           <EmptyState>No announcements found.</EmptyState>
         ) : (
           <>
-            <DataTable
+            <ManagementDirectory
+              layout={layout}
+              icon={Megaphone}
+              primary="title"
+              meta={listQuery.data?.meta}
               data={announcements}
               columns={columns}
               keyField="id"

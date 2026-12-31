@@ -1,3 +1,4 @@
+import "./scheduling.css";
 import { useSearchParams } from "react-router-dom";
 import PageHeader from "../../components/ui/PageHeader";
 import Tabs from "../../components/ui/Tabs.jsx";
@@ -6,6 +7,7 @@ import ExaminationSessionsPanel from "./ExaminationSessionsPanel.jsx";
 
 const TABS = [
   { key: "timetables", label: "Class timetables" },
+  { key: "calendar", label: "School calendar" },
   { key: "sessions", label: "Examination sessions" },
 ];
 
@@ -27,14 +29,14 @@ export default function SchedulingPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4">
+    <div className="schedule-home mx-auto max-w-7xl space-y-4">
       <PageHeader
         title="Scheduling"
-        description="Class timetables and examination sessions. Session times use your browser’s local timezone."
+        description="Plan weekly lessons and review upcoming exams. Session times use your browser’s local timezone."
       />
       <Tabs tabs={TABS} active={activeTab} onChange={changeTab} ariaLabel="Scheduling views" />
       <div role="tabpanel" id={`tabpanel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
-        {activeTab === "timetables" ? <ClassTimetablesPanel /> : <ExaminationSessionsPanel />}
+        {activeTab === "timetables" ? <ClassTimetablesPanel /> : <ExaminationSessionsPanel key={activeTab} calendar={activeTab === "calendar"} />}
       </div>
     </div>
   );

@@ -1,12 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
-  CalendarCheck, ClipboardCheck, ClipboardList, Megaphone,
+  UsersRound, CalendarClock, CalendarCheck, ClipboardCheck, ClipboardList, Megaphone,
 } from "lucide-react";
 import { assessmentsApi } from "../../api/assessments.api.js";
+import RegisterActivity from "./RegisterActivity";
 import PageHeader from "../../components/ui/PageHeader";
 
 const shortcuts = [
+  { to: "/students", label: "My students", description: "View your class lists and student alerts", icon: UsersRound },
+  { to: "/scheduling", label: "Scheduling", description: "Check lesson times and examination sessions", icon: CalendarClock },
   {
     to: "/assessments",
     label: "My assessments",
@@ -84,7 +87,7 @@ export default function TeacherOverview() {
     <div className="mx-auto max-w-7xl space-y-6">
       <PageHeader
         title="Teacher workspace"
-        description="Your assigned papers, result review, attendance and school communications."
+        description="Your classes, timetable, attendance, assessments and school messages."
       />
 
       <section aria-label="Assigned papers summary">
@@ -103,9 +106,11 @@ export default function TeacherOverview() {
         )}
       </section>
 
+      <RegisterActivity />
+
       <section aria-label="Teaching shortcuts">
         <h2 className="mb-3 text-base font-semibold text-slate-900">Your work areas</h2>
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {shortcuts.map(({ to, label, description, icon: Icon }) => (
             <li key={to}>
               <Link to={to} className={shortcutLinkClass} aria-label={label}>

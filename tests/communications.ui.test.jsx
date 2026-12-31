@@ -96,6 +96,9 @@ describe("announcements management", () => {
     await user.click(await screen.findByRole("button", { name: /new announcement/i }));
     await user.type(await screen.findByLabelText("Title"), "School closed Friday");
     await user.type(await screen.findByLabelText("Body"), "All classes are cancelled on Friday.");
+    await user.click(screen.getByText("Preview announcement"));
+    expect(screen.getByRole("heading", {name:"School closed Friday"})).toBeTruthy();
+    expect(communicationsApi.createAnnouncement).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: /create announcement/i }));
 
     await waitFor(() =>

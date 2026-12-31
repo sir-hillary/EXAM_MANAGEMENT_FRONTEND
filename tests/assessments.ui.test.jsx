@@ -347,6 +347,7 @@ describe("administrator assessment management", () => {
     const user = userEvent.setup();
     renderManagement();
     await screen.findByText("Term 1 examination · Grade 5 A · Mathematics");
+    expect(examinationsApi.list).toHaveBeenCalledWith({workflow: "CLASS", page: 1, limit: 100});
     await user.selectOptions(screen.getByLabelText("Status"), "SUBMITTED");
     await waitFor(() => expect(assessmentsApi.schoolPapers).toHaveBeenLastCalledWith({
       page: 1, limit: 100, status: "SUBMITTED",
@@ -462,7 +463,7 @@ describe("assessment role access", () => {
 
     const dashboard = renderAppAt("/assessments");
     expect(await screen.findByRole("heading", { name: "My assessments" })).toBeTruthy();
-    expect(assessmentsApi.assignedPapers).toHaveBeenCalledWith({ page: 1, limit: 20 });
+    await waitFor(() => expect(assessmentsApi.assignedPapers).toHaveBeenCalledWith({ page: 1, limit: 20 }));
     dashboard.unmount();
 
     renderAppAt(paperPath);
@@ -499,4 +500,41 @@ describe("assessment role access", () => {
     );
     expect(screen.getByText("Unauthorized")).toBeTruthy();
   });
+});
+
+it("jumps to marks without losing drafts or changing the saved completion count", async () => {
+  const user = userEvent.setup();
+  renderPaper();
+  const first = await screen.findByLabelText("Marks for A-001");
+  await user.type(first, "42");
+  screen.getByText("Paper percentage preview 42%");
+  await user.type(screen.getByLabelText("Find a learner on this page"), "Hopper{Enter}");
+  expect(document.activeElement).toBe(screen.getByLabelText("Marks for A-002"));
+  expect(first.value).toBe("42");
+  expect(screen.getByRole("progressbar", { name: "Resolved assessments" }).value).toBe(1);
+  expect(assessmentsApi.saveDraft).not.toHaveBeenCalled();
+});
+
+it("skips a learner awaiting clearance when moving to the next editable mark", async () => {
+  const user = userEvent.setup();
+  assessmentsApi.roster.mockResolvedValue(page([
+    learnerRows[0],
+    { ...learnerRows[1], fee_cleared: false },
+    { ...learnerRows[0], learner_id: "third", admission_number: "A-003" },
+  ]));
+  renderPaper();
+  await user.type(await screen.findByLabelText("Marks for A-001"), "0{Enter}");
+  expect(screen.getByLabelText("Marks for A-002").disabled).toBe(true);
+  expect(document.activeElement).toBe(screen.getByLabelText("Marks for A-003"));
+  screen.getByText("Paper percentage preview 0%");
+});
+
+it("keeps legacy finance bookmarks behind the administrator boundary", async () => {
+  useAuth.mockReturnValue({
+    isAuthenticated: true, isLoading: false, role: "teacher", roles: ["teacher"],
+    user: { id: "teacher" }, logout: vi.fn(),
+  });
+  window.history.pushState({}, "", "/exam-fees/42");
+  render(<QueryClientProvider client={new QueryClient()}><App /></QueryClientProvider>);
+  await waitFor(() => expect(window.location.pathname).toBe("/unauthorized"));
 });

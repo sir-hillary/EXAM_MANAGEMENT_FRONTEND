@@ -1,7 +1,8 @@
+import { useSchoolBrand } from "../../schoolConfig";
 import { useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  Menu, ChevronDown, LogOut, KeyRound,
+  ChevronDown, LogOut, KeyRound,
   GraduationCap, Shield, UserCircle, Bell,
 } from "lucide-react";
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
@@ -11,6 +12,14 @@ import { ChangePasswordModal } from "../ui/ChangePasswordModal";
 
 // ── Route label map — covers all existing + new routes ───────────────────────
 const ROUTE_LABELS = {
+  "/account": "Account security",
+  "/settings/readiness": "Launch readiness",
+  "/settings/setup": "School setup",
+  "/settings": "School settings",
+  "/settings/fee-plans": "Fee plans",
+  "/users": "User management",
+  "/incidents": "Incidents",
+  "/family": "Family home",
   "/dashboard":        "Dashboard",
   "/students": "Students & admissions",
   "/finance": "Finance",
@@ -53,6 +62,7 @@ const getPageLabel = (pathname) => {
 };
 
 const ROLE_CONFIG = {
+  staff: { label: "Staff", bg: "#ccfbf1", color: "#115e59" },
   admin: {
     label: "Administrator",
     bg: "#fce7f3",
@@ -133,7 +143,7 @@ function NotificationBellInner() {
     <Link
       to="/notifications"
       aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
-      className="relative flex min-h-9 min-w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-navy-900 transition-colors"
+      className="relative flex min-h-11 min-w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 hover:text-navy-900 transition-colors"
     >
       <Bell size={18} aria-hidden="true" />
       {unreadCount > 0 && (
@@ -152,7 +162,8 @@ function NotificationBell({ enabled }) {
 }
 
 // ── Navbar ────────────────────────────────────────────────────────────────────
-const Navbar = ({ onMenuClick, sidebarOpen = false }) => {
+const Navbar = () => {
+  const {name:schoolName,logo} = useSchoolBrand();
   const { user, role, roles = [], logout } = useAuth();
   const navigate             = useNavigate();
   const location             = useLocation();
@@ -191,9 +202,9 @@ const Navbar = ({ onMenuClick, sidebarOpen = false }) => {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [dropdownOpen]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setDropdownLocationKey(null);
-    logout();
+    await logout();
     navigate("/login", { replace: true });
   };
 
@@ -204,31 +215,21 @@ const Navbar = ({ onMenuClick, sidebarOpen = false }) => {
 
   return (
     <>
-      <header className="h-14 bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40 flex items-center justify-between px-4 sm:px-5">
-
-        {/* ── Left: hamburger (mobile) + breadcrumb ──────────────── */}
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            onClick={onMenuClick}
-            className="md:hidden flex items-center justify-center min-h-9 min-w-9 rounded-lg text-slate-600 hover:text-navy-900 hover:bg-slate-100 transition-colors shrink-0"
-            aria-label="Open sidebar"
-            aria-expanded={sidebarOpen}
-            aria-controls="app-sidebar"
-          >
-            <Menu size={18} />
-          </button>
-
+      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:px-5 md:h-16 relative z-40">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-navy-900 text-gold font-bold md:hidden">{logo ? <img src={logo} className="size-8 rounded-lg bg-white object-contain" alt="" /> : schoolName.charAt(0).toUpperCase()}</span>
           {/* Breadcrumb — hidden on very small screens */}
           <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 min-w-0">
-            <span className="text-xs text-gray-400 shrink-0">MOA</span>
+            <span className="text-xs font-medium text-slate-500 truncate max-w-48" title={schoolName}>{schoolName}</span>
             <span aria-hidden="true" className="text-gray-300 text-xs shrink-0">/</span>
             <span aria-current="page" className="text-sm font-semibold text-navy-950 truncate">
               {pageLabel}
             </span>
           </nav>
 
-          {/* Mobile: just the page name */}
+          {/* Keep the active page and school visible without a menu. */}
           <span className="sm:hidden text-sm font-semibold text-navy-950 truncate">
+            <span className="block truncate text-xs text-slate-600">{schoolName}</span>
             {pageLabel}
           </span>
         </div>
@@ -236,14 +237,14 @@ const Navbar = ({ onMenuClick, sidebarOpen = false }) => {
         {/* ── Right: notifications shortcut + user chip ─────────── */}
         <div className="flex shrink-0 items-center gap-1.5">
         <NotificationBell
-          enabled={!roles.some((value) => ["admin", "SCHOOL_ADMIN"].includes(value)) && role !== "admin" && role !== "SCHOOL_ADMIN"}
+          enabled={role !== "staff" && !roles.some((value) => ["admin", "SCHOOL_ADMIN"].includes(value)) && role !== "admin" && role !== "SCHOOL_ADMIN"}
         />
         <div className="relative shrink-0" ref={dropdownRef}>
           <button
             ref={triggerRef}
             onClick={() => setDropdownLocationKey(dropdownOpen ? null : location.key)}
             aria-haspopup="menu"
-            className="flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-full border border-gray-200 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 transition-colors"
+            className="flex items-center gap-2 min-h-11 pl-1.5 pr-2.5 py-1.5 rounded-full border border-gray-200 bg-gray-50 hover:bg-gray-100 hover:border-gray-300 transition-colors"
             aria-label="User menu"
             aria-expanded={dropdownOpen}
           >
@@ -311,6 +312,10 @@ const Navbar = ({ onMenuClick, sidebarOpen = false }) => {
 
               {/* Actions */}
               <div className="py-1.5">
+                <Link role="menuitem" to="/account" onClick={() => setDropdownLocationKey(null)}
+                  className="flex items-center gap-2.5 px-4 py-3 text-sm text-slate-700 hover:bg-slate-50">
+                  <Shield size={14} aria-hidden="true" /> Account security
+                </Link>
                 <button
                   type="button"
                   role="menuitem"

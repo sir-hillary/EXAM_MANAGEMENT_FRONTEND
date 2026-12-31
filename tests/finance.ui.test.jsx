@@ -21,6 +21,8 @@ const charge = {
   amount: 20250,
   balance: 20250,
   term_name: "Term A",
+  term_id: "t",
+  academic_year: "2026",
   receipts: [],
   created_at: "2026-01-01",
   payments: 0,
@@ -53,7 +55,21 @@ beforeEach(() => {
       });
     if (url.includes("/invoices?"))
       return response({ items: [{ ...student, ...charge }], total: 1, total_pages: 1 });
-    if (url.endsWith("/statement")) return response({ invoices: [charge], awards: [], receipts: [] });
+    if (url.endsWith("/statement"))
+      return response({
+        totals: {
+          billed: "40500",
+          payments: "10000",
+          admission_credit: "5000",
+          discounts: "5000",
+          scholarships: "250",
+          outstanding: "20250",
+          arrears: "0",
+        },
+        invoices: [charge],
+        awards: [],
+        receipts: [],
+      });
     if (url.endsWith("/fees")) return response([charge]);
     if (url.endsWith("/students/s")) return response(student);
     if (url.includes("/collections"))
@@ -159,6 +175,7 @@ it("reuses the prompt UUID after an uncertain response and sends whole KES as mi
   fireEvent.click(await screen.findByText("Request M-Pesa payment"));
   input("Payer mobile number", "0712345678");
   input("Whole KES", "50");
+  screen.getByText("Balance if posted KES 152.50");
   click("The payer agreed to receive this prompt.");
   client.post.mockRejectedValueOnce(new Error("Timeout")).mockResolvedValueOnce(response(request));
   click("Send prompt");
@@ -216,4 +233,42 @@ it("previews guardians separately from learners and confirms delivery", async ()
   click("Send reminders now");
   await screen.findByText("Reminders sent · 1 · Students covered · 2");
   expect(client.post).toHaveBeenCalledWith("/school/finance/reminders/send", { confirm: true });
+});
+
+it("tracks a request through invoice history and returns to the same account without resending", async () => {
+  fireEvent.click(await screen.findByText("June Test ADM1"));
+  fireEvent.click(await screen.findByText("Request M-Pesa payment"));
+  input("Payer mobile number", "0712345678");
+  click("The payer agreed to receive this prompt.");
+  client.post.mockResolvedValueOnce(response(request));
+  click("Send prompt");
+  fireEvent.click(await screen.findByText("Track request"));
+  await screen.findByText(/Match the receipt and amount/);
+  expect(screen.queryByText("Download receipt")).toBeNull();
+  click("Back to history");
+  await screen.findByText(request.id);
+  expect(client.get.mock.calls.some(([url]) => url.endsWith("mpesa?page=1&limit=25&invoice_id=i"))).toBe(
+    true,
+  );
+  click("Back to student account");
+  await screen.findByText("June · Test · ADM1");
+  expect(client.post).toHaveBeenCalledTimes(1);
+});
+it("keeps settlement totals visible while narrowing invoice cards", async () => {
+  const original = client.get.getMockImplementation();
+  client.get.mockImplementation((url) =>
+    url.endsWith("/fees")
+      ? response([charge, { ...charge, id: "paid", term_id: "b", term_name: "Term B", balance: 0 }])
+      : original(url),
+  );
+  fireEvent.click(await screen.findByText("June Test ADM1"));
+  await screen.findByText("50% settled including credits and awards");
+  await screen.findByText("School fees · 2026 · Term B");
+  input("Invoice term", "b");
+  expect(screen.queryByText("Record payment")).toBeNull();
+  click("Outstanding only");
+  screen.getByText("No invoices match these filters.");
+  screen.getByText("50% settled including credits and awards");
+  input("Invoice term", "");
+  screen.getByText("Record payment");
 });

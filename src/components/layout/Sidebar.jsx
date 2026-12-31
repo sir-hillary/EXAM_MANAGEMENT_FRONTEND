@@ -1,24 +1,8 @@
+import { useSchoolBrand } from "../../schoolConfig";
 import { NavLink, useNavigate } from "react-router-dom";
-import { useEffect, useRef } from "react";
-import {
-  LayoutDashboard,
-  Wallet,
-  UsersRound,
-  School,
-  BookOpen,
-  ClipboardList,
-  FileCheck2,
-  ClipboardCheck,
-  CalendarCheck,
-  CalendarClock,
-  Link2,
-  X,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-  Megaphone,
-  Bell,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { X, LogOut, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { navigationFor } from "./navigation";
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 import { useAuth } from "../../context/AuthContext";
@@ -55,94 +39,19 @@ function UnreadBadge({ collapsed, enabled }) {
   return <UnreadBadgeInner collapsed={collapsed} />;
 }
 
-const ADMIN = ["admin", "SCHOOL_ADMIN"];
-const TEACHER = ["teacher", "TEACHER"];
-const LEARNER = ["learner", "LEARNER"];
-const GUARDIAN = ["parent", "PARENT", "guardian", "GUARDIAN", "PARENT/GUARDIAN"];
-
-const navSections = [
-  {
-    label: "Workspace",
-    roles: [...ADMIN, ...TEACHER],
-    items: [
-      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: [...ADMIN, ...TEACHER] },
-      { to: "/students", label: "My students", icon: UsersRound, roles: TEACHER },
-      { to: "/assessments", label: "My assessments", icon: ClipboardCheck, roles: TEACHER },
-    ],
-  },
-  {
-    label: "School Management",
-    roles: ADMIN,
-    items: [
-      { to: "/students", label: "Students & admissions", icon: UsersRound, roles: ADMIN },
-      { to: "/finance", label: "Finance", icon: Wallet, roles: ADMIN },
-      { to: "/academic-admin", label: "Academic administration", icon: School, roles: ADMIN },
-      { to: "/teaching", label: "Teaching & staff", icon: Link2, roles: ADMIN },
-    ],
-  },
-  {
-    label: "Examinations & Results",
-    roles: ADMIN,
-    items: [
-      { to: "/examinations", label: "Examinations", icon: FileCheck2, roles: ADMIN },
-      { to: "/assessment-management", label: "Assessment management", icon: ClipboardCheck, roles: ADMIN },
-      { to: "/result-review", label: "Result review", icon: ClipboardList, roles: ADMIN },
-    ],
-  },
-  {
-    label: "Daily Operations",
-    roles: ADMIN,
-    items: [
-      { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ADMIN },
-      { to: "/scheduling", label: "Scheduling", icon: CalendarClock, roles: ADMIN },
-      { to: "/communications", label: "Communications", icon: Megaphone, roles: ADMIN },
-    ],
-  },
-  {
-    label: "Teaching & Results",
-    roles: TEACHER,
-    items: [
-      { to: "/result-review", label: "Assigned results", icon: ClipboardList, roles: TEACHER },
-      { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: TEACHER },
-      { to: "/scheduling", label: "Scheduling", icon: CalendarClock, roles: TEACHER },
-    ],
-  },
-  {
-    label: "My Workspace",
-    roles: LEARNER,
-    items: [
-      { to: "/my-results", label: "My results", icon: BookOpen, roles: LEARNER },
-      { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: LEARNER },
-    ],
-  },
-  {
-    label: "Family Workspace",
-    roles: GUARDIAN,
-    items: [
-      { to: "/students", label: "Admissions & consent", icon: UsersRound, roles: GUARDIAN },
-      { to: "/my-results", label: "Linked learner results", icon: BookOpen, roles: GUARDIAN },
-      { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: GUARDIAN },
-    ],
-  },
-  {
-    label: "Communications",
-    roles: [...TEACHER, ...LEARNER, ...GUARDIAN],
-    items: [
-      { to: "/communications", label: "Communications", icon: Megaphone, roles: [...TEACHER, ...LEARNER, ...GUARDIAN] },
-      { to: "/notifications", label: "Notifications", icon: Bell, showUnreadBadge: true, roles: [...TEACHER, ...LEARNER, ...GUARDIAN] },
-    ],
-  },
-];
-
 // Role display labels
 const ROLE_LABELS = {
   admin: "Administrator",
+  staff: "Staff",
   SCHOOL_ADMIN: "Administrator",
   teacher: "Teacher",
   TEACHER: "Teacher",
   learner: "Learner",
   LEARNER: "Learner",
   parent: "Parent/guardian",
+  PARENT: "Parent/guardian",
+  guardian: "Parent/guardian",
+  GUARDIAN: "Parent/guardian",
   "PARENT/GUARDIAN": "Parent/guardian",
 };
 
@@ -191,27 +100,29 @@ const Tooltip = ({ label, children }) => (
 );
 
 // ── Main Sidebar ──────────────────────────────────────────────────────────────
-const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
-  const { role, roles = [], user, logout } = useAuth();
+const Sidebar = ({ open, onClose, collapsed, onCollapsedChange, mobile = false, returnFocus }) => {
+  const {name:schoolName,logo} = useSchoolBrand();
+  const { access, role, roles = [], user, logout } = useAuth();
   const navigate = useNavigate();
   const isAdmin = roles.some((value) => ["admin", "SCHOOL_ADMIN"].includes(value)) || role === "admin" || role === "SCHOOL_ADMIN";
 
+  const [filter, setFilter] = useState("");
   const closeButtonRef = useRef(null);
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
   });
 
-  // Mobile drawer: Escape closes, body scroll locks, focus moves to the
+  // Mobile sheet: Escape closes, body scroll locks, focus moves to the
   // close button while open and returns to the previously focused element.
   // Tab is trapped within the drawer; crossing to the desktop breakpoint
   // closes the drawer and runs this same cleanup.
   const sidebarRef = useRef(null);
   useEffect(() => {
     if (!open || typeof window.matchMedia !== "function") return undefined;
-    const media = window.matchMedia("(max-width: 767px)");
+    const media = window.matchMedia("(width < 48rem)");
     if (!media.matches) return undefined;
-    const previouslyFocused = document.activeElement;
+    const previouslyFocused = returnFocus?.current ?? document.activeElement;
     closeButtonRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -246,11 +157,11 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
       document.body.style.overflow = previousOverflow;
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus?.();
     };
-  }, [open]);
+  }, [open, returnFocus]);
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     onClose?.();
-    logout();
+    await logout();
     navigate("/login", { replace: true });
   };
 
@@ -258,20 +169,17 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
   const userName = shortName(user);
   const roleLabel = ROLE_LABELS[role] ?? role;
 
-  const hasRole = (requiredRoles) =>
-    requiredRoles.some((requiredRole) => roles.includes(requiredRole) || requiredRole === role);
-  const seenDestinations = new Set();
-  const visibleSections = navSections
-    .filter((section) => !section.roles || hasRole(section.roles))
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => {
-        if (seenDestinations.has(item.to) || !hasRole(item.roles)) return false;
-        seenDestinations.add(item.to);
-        return true;
-      }),
+  const search = collapsed && !mobile ? "" : filter.trim().toLowerCase();
+  const visibleSections = navigationFor(role, roles, access)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        [group.label, item.label, item.to.slice(1), item.keywords].join(" ").toLowerCase().includes(search),
+      ),
     }))
-    .filter((section) => section.items.length > 0);
+    .filter((group) => group.items.length);
+
+  if (mobile && !open) return null;
 
   return (
     <>
@@ -280,7 +188,7 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
         <div
           aria-hidden="true"
           onClick={onClose}
-          className="fixed inset-0 z-20 bg-navy-950/60 md:hidden"
+          className="fixed inset-0 z-[60] bg-navy-950/60 backdrop-blur-sm md:hidden"
         />
       )}
 
@@ -288,27 +196,23 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
       <aside
         ref={sidebarRef}
         id="app-sidebar"
-        aria-label="Primary"
-        className={[
-          "fixed md:sticky top-0 left-0 h-screen flex flex-col z-30 bg-navy-900 text-slate-200 shadow-xl md:shadow-none",
-          "transition-all duration-300 ease-in-out",
-          // Mobile: slide in/out; Desktop: collapse via width
-          open ? "translate-x-0" : "-translate-x-full",
-          "md:translate-x-0",
-          // Width: collapsed = icon-only on desktop
-          collapsed ? "md:w-16" : "md:w-56",
-          // Mobile always full width when open
-          "w-56",
-        ].join(" ")}
+        aria-label={mobile ? "All school tools" : "Primary"}
+        role={mobile ? "dialog" : undefined}
+        aria-modal={mobile || undefined}
+        className={mobile
+          ? "mobile-sheet fixed inset-x-0 bottom-0 z-[61] flex max-h-[90dvh] flex-col rounded-t-3xl bg-navy-900 text-white shadow-2xl"
+          : "hidden md:flex h-full shrink-0 flex-col bg-navy-900 text-slate-200 motion-safe:transition-[width] " +
+            (collapsed ? "w-20" : "w-60 xl:w-64")}
       >
+        {mobile && <div aria-hidden="true" className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-white/30" />}
         {/* ── Header ───────────────────────────────────────────────── */}
-        <div className="flex items-center h-14 shrink-0 px-3 border-b border-white/10">
-          {/* School initial badge — always visible */}
+        <div className="flex items-center h-16 shrink-0 px-3 border-b border-white/10">
+          {/* School initial badge */}
           <div
-            className="w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm shrink-0 text-navy-950"
-            style={{ background: "linear-gradient(135deg,#c9a84c,#e8cc85)" }}
+            className={(collapsed ? "md:hidden " : "") + "w-8 h-8 rounded-xl flex items-center justify-center font-black text-sm shrink-0 text-navy-950"}
+            style={{ background: "var(--color-gold)" }}
           >
-            M
+            {logo ? <img src={logo} className="size-8 rounded-lg bg-white object-contain" alt="" /> : schoolName.charAt(0).toUpperCase()}
           </div>
 
           {/* School name — hidden when collapsed */}
@@ -318,47 +222,54 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
               collapsed ? "md:hidden" : "",
             ].join(" ")}
           >
-            <p className="text-xs font-black text-white leading-tight truncate">
-              Mukuru Outreach
+            <p title={schoolName} className="line-clamp-2 wrap-anywhere text-xs font-bold text-white leading-tight">
+              {schoolName}
             </p>
             <p className="truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-gold">
-              Exam Management
+              School portal
             </p>
           </div>
 
-          {/* Desktop collapse toggle */}
-          <button
-            onClick={() => onCollapsedChange?.(!collapsed)}
-            className={[
-              "hidden md:flex items-center justify-center min-h-9 min-w-9 rounded-lg shrink-0 transition-colors text-gold/80 hover:bg-white/10 hover:text-gold",
-              collapsed ? "ml-0" : "ml-1",
-            ].join(" ")}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-          </button>
-
+          {!mobile && (
+            <button
+              onClick={() => { setFilter(""); onCollapsedChange?.(!collapsed); }}
+              className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10 hover:text-white"
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+            >
+              {collapsed ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
+            </button>
+          )}
           {/* Mobile close button */}
           <button
             ref={closeButtonRef}
             onClick={onClose}
-            className="md:hidden flex items-center justify-center min-h-9 min-w-9 rounded-lg ml-1 shrink-0 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+            className="md:hidden flex items-center justify-center min-h-11 min-w-11 rounded-lg ml-1 shrink-0 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
             aria-label="Close sidebar"
           >
-            <X size={14} />
+            <X size={20} />
           </button>
         </div>
 
+        {!collapsed && (
+          <label className="mx-3 mt-3 flex shrink-0 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-slate-300 focus-within:ring-2 focus-within:ring-teal-300">
+            <Search size={17} aria-hidden="true" />
+            <input type="search" aria-label="Find a school tool" placeholder="Find a tool"
+              value={filter} onChange={(event) => setFilter(event.target.value)}
+              className="h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none placeholder:text-slate-400 md:text-sm" />
+          </label>
+        )}
+        {!visibleSections.length && <p role="status" className="p-4 text-sm">No matching tools.</p>}
         {/* ── Nav sections ─────────────────────────────────────────── */}
         <nav
           aria-label="Primary"
-          className="flex-1 overflow-y-auto overflow-x-hidden py-3 pr-1"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain py-3"
         >
           {visibleSections.map((section) => {
             const visibleItems = section.items;
 
             return (
-              <div key={section.label} className="mb-1">
+              <div key={section.label} className="mb-3">
                 {/* Section label — hidden when collapsed */}
                 <div
                   className={[
@@ -372,25 +283,27 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
                 </div>
 
                 {/* Items */}
-                <div className="space-y-0.5 px-2">
+                <div className="grid grid-cols-2 gap-2 px-3 md:grid-cols-1 md:gap-1">
                   {visibleItems.map(({ to, label, icon: Icon, showUnreadBadge }) => (
                     <NavLink
                       key={to}
                       to={to}
-                      onClick={onClose}
-                      className="block"
+                      onClick={() => { setFilter(""); onClose?.(); }}
+                      aria-label={collapsed ? label : undefined}
+                      title={collapsed ? label : undefined}
+                      className="block min-w-0 rounded-xl focus-visible:ring-2 focus-visible:ring-teal-300"
                     >
                       {({ isActive }) => {
                         const item = (
                           <div
                             className={[
-                              "relative flex items-center rounded-xl transition-all duration-150",
+                              "relative flex h-full min-h-12 items-center rounded-xl transition-colors md:min-h-11",
                               collapsed
-                                ? "md:justify-center md:px-0 md:py-2.5 px-3 py-2"
+                                ? "justify-center px-0 py-2.5"
                                 : "px-3 py-2 gap-2.5",
                               isActive
-                                ? "bg-navy-800 text-white shadow-[inset_3px_0_0_var(--color-accent)]"
-                                : "text-slate-300 hover:bg-white/5 hover:text-white",
+                                ? "bg-teal-400/15 text-white shadow-[inset_3px_0_0_#5eead4]"
+                                : "bg-white/5 text-slate-200 hover:bg-white/10 hover:text-white md:bg-transparent",
                             ].join(" ")}
                           >
                             {/* Icon */}
@@ -403,7 +316,7 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
                             {/* Label — hidden when collapsed on desktop */}
                             <span
                               className={[
-                                "text-sm truncate transition-all duration-200",
+                                "text-sm break-words min-w-0 transition-colors",
                                 isActive ? "font-semibold text-white" : "font-medium",
                                 collapsed ? "md:hidden" : "",
                               ].join(" ")}
@@ -468,7 +381,7 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
               <Tooltip label="Sign out">
                 <button
                   onClick={handleLogout}
-                  className="flex items-center justify-center min-h-9 min-w-9 rounded-lg hover:bg-red-500/20 transition-colors text-slate-400 hover:text-red-300"
+                  className="flex items-center justify-center min-h-11 min-w-11 rounded-lg hover:bg-red-500/20 transition-colors text-slate-400 hover:text-red-300"
                   aria-label="Sign out"
                 >
                   <LogOut size={14} />
@@ -477,7 +390,7 @@ const Sidebar = ({ open, onClose, collapsed, onCollapsedChange }) => {
             ) : (
               <button
                 onClick={handleLogout}
-                className="flex items-center justify-center min-h-9 min-w-9 rounded-lg hover:bg-red-500/20 transition-colors shrink-0 text-slate-400 hover:text-red-300"
+                className="flex items-center justify-center min-h-11 min-w-11 rounded-lg hover:bg-red-500/20 transition-colors shrink-0 text-slate-400 hover:text-red-300"
                 aria-label="Sign out"
               >
                 <LogOut size={14} />

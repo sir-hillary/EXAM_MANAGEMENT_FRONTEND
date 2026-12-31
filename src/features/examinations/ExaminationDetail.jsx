@@ -1,8 +1,12 @@
+import ClearanceSettings from "./ClearanceSettings";
+import { allPages as loadAllPages } from "../../api/examinationTemplates.api";
+import Score from "../results/Score";
+import "../examinations/examWorkspace.css";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueries } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ClipboardCheck, Plus, Users } from "lucide-react";
 import DataTable from "../../components/ui/DataTable.jsx";
 import { Dialog, ErrorMessage, Pagination } from "../academic/AcademicCommon.jsx";
@@ -190,18 +194,9 @@ function PaperManagement({ examination, classId, subject, canConfigure }) {
   );
 }
 
-async function loadAllPages(loader) {
-  const first = await loader({ page: 1, limit: 100 });
-  const result = [...rowsOf(first)];
-  for (let pageNumber = 2; pageNumber <= (first.meta?.total_pages ?? 1); pageNumber += 1) {
-    result.push(...rowsOf(await loader({ page: pageNumber, limit: 100 })));
-  }
-  return result;
-}
-
 async function loadWeightPeriods(examination, classId, allocationId) {
   const exams = await loadAllPages((params) => examinationsApi.list({
-    ...params, academic_year_id: examination.academic_year_id, term_id: examination.term_id,
+    ...params, workflow: "CLASS", academic_year_id: examination.academic_year_id, term_id: examination.term_id,
   }));
   const periods = await Promise.all(exams.map(async (exam) => {
     const classes = await loadAllPages((params) => examinationsApi.classes(exam.id, params));
@@ -283,9 +278,13 @@ function WeightSchemeEditor({ examination, classId, subject, onClose }) {
             </label>
           </div>)}
         </fieldset>
+        <progress className="exam-progress" aria-label="Allocated weight" max={100} value={Math.max(0, total)} />
         <p aria-live="polite" className={Math.abs(total - 100) <= 0.00005 ? "font-semibold text-emerald-800" : "font-semibold text-amber-800"}>
           Selected total: {Number(total.toFixed(4))}% (required: 100%)
         </p>
+        {Math.abs(total - 100) > 0.00005 && <p className="text-sm text-slate-600">
+          {Number(Math.abs(100 - total).toFixed(4))}% {total > 100 ? "over the target" : "left to allocate"}
+        </p>}
         <label className="block text-sm font-medium text-slate-700">Effective from
           <input className="input-field mt-1" type="date" min={earliest} required value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} />
         </label>
@@ -623,7 +622,7 @@ function AssessmentWeights({ examination }) {
               columns={[
                 { key: "subject_name", header: "Assessment period / subject", render: (row) => row.subject_name },
                 { key: "subject_code", header: "Subject code", render: (row) => row.subject_code },
-                { key: "weight_percentage", header: "Saved weight", render: (row) => `${row.weight_percentage}%` },
+                { key: "weight_percentage", header: "Saved weight", render: (row) => <Score value={row.weight_percentage} /> },
               ]} />
           </>}
         </Dialog>
@@ -656,13 +655,14 @@ export default function ExaminationDetail() {
   if (query.isLoading) return <main className="mx-auto max-w-7xl p-6"><p role="status">Loading examination…</p></main>;
   if (query.isError) return <main className="mx-auto max-w-7xl space-y-4 p-6"><ErrorMessage error={query.error} /><button className="btn-secondary" onClick={() => navigate("/examinations")}>Back to examinations</button></main>;
   if (!examination) return null;
+  if (examination.workflow === "DIVISION") return <Navigate replace to={"/examinations/division/" + examination.id} />;
   const closed = examination.status === "CLOSED";
   const actionTitle = action === "activate" ? "Activate examination" : "Close examination";
   const actionDescription = action === "activate"
     ? "Activate this examination? Draft-only roster corrections will no longer be possible. Confirm that its participating classes and configuration are ready."
     : "Close this examination? Closed examinations and core configuration cannot be edited or reopened.";
   return (
-    <main className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
+    <main className="exam-workspace mx-auto max-w-7xl space-y-5">
       <header className="space-y-4">
         <button className="inline-flex items-center gap-2 text-sm font-medium text-blue-800 hover:underline" onClick={() => navigate("/examinations")}>
           <ArrowLeft size={16} aria-hidden="true" /> All examinations
@@ -679,7 +679,7 @@ export default function ExaminationDetail() {
       </header>
       <ClearanceSettings key={`${examination.id}-${examination.fee_clearance_policy}`} examination={examination} />
 
-      <nav aria-label="Examination sections" className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <nav aria-label="Examination sections" className="exam-sections">
         <button className={section === "overview" ? "btn-primary" : "btn-secondary"} aria-current={section === "overview" ? "page" : undefined} onClick={() => setSection("overview")}>Overview</button>
         <button className={section === "classes" ? "btn-primary" : "btn-secondary"} aria-current={section === "classes" ? "page" : undefined} onClick={() => setSection("classes")}>Classes & configuration</button>
         <button className={section === "weights" ? "btn-primary" : "btn-secondary"} aria-current={section === "weights" ? "page" : undefined} onClick={() => setSection("weights")}><ClipboardCheck size={15} aria-hidden="true" className="mr-1 inline" /> Assessment weights</button>
@@ -692,37 +692,5 @@ export default function ExaminationDetail() {
         action={() => action === "activate" ? examinationsApi.activate(examination.id) : examinationsApi.close(examination.id)}
         onClose={() => setAction("")} onSuccess={() => setAction("")} />}
     </main>
-  );
-}
-
-
-function ClearanceSettings({ examination }) {
-  const current = examination.fee_clearance_policy ?? "NONE";
-  const [policy, setPolicy] = useState(current);
-  const save = useExaminationMutation("Fee clearance updated.");
-  const closed = examination.status === "CLOSED";
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 className="font-semibold text-slate-900">Examination and assessment clearance</h2>
-      <p className="my-2 max-w-3xl text-sm text-slate-600">
-        Each required invoice must exist and be fully paid. Pending learners stay on the roster.
-        Their assessments and final paper submission are locked until clearance.
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <label htmlFor="fee-policy" className="text-sm font-medium">Required fees</label>
-        <select id="fee-policy" className="rounded-lg border border-slate-300 p-2" value={policy}
-          disabled={closed || save.isPending} onChange={(event) => setPolicy(event.target.value)}>
-          <option value="NONE">None — open to everyone</option>
-          <option value="SCHOOL">School fees for this term</option>
-          <option value="EXAM">Exam fees for this examination</option>
-          <option value="BOTH">Both school and exam fees</option>
-        </select>
-        {!closed && <button type="button" className="btn-primary" disabled={save.isPending || policy === current}
-          onClick={() => save.mutate(() => examinationsApi.setClearance(examination.id, policy))}>
-          Save clearance
-        </button>}
-      </div>
-      {save.isError && <ErrorMessage error={save.error} />}
-    </section>
   );
 }

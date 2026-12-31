@@ -107,3 +107,52 @@
     @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-black/5;
   }
 }
+
+/* Keep the tab bar and fixed assessment actions clear of phone home indicators. */
+.school-shell {
+  --tab-height: 0px;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+@media (width < 48rem) {
+  .school-shell { --tab-height: calc(4rem + 1px + env(safe-area-inset-bottom, 0px)); }
+  .mobile-tabs, .mobile-sheet { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .mobile-sheet { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-sheet { animation: school-sheet-in 180ms ease-out; }
+  @keyframes school-sheet-in {
+    from { transform: translateY(12%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
+
+html.school-large {font-size:112.5%}
+.school-still .school-shell *, .school-still .school-shell *::before, .school-still .school-shell *::after {
+  animation-duration:.01ms !important;
+  animation-iteration-count:1 !important;
+  transition-duration:.01ms !important;
+  scroll-behavior:auto !important;
+}
+.school-contrast .school-shell main :is(.border,.input-field,.btn-secondary,select,textarea) {
+  border-color:#52647b;
+}
+.school-shell :is(a,button,input,select,textarea,summary):focus-visible {
+  outline:3px solid #0d9488;
+  outline-offset:2px;
+}
+.settings-home {max-width:76rem;margin-inline:auto;overflow-wrap:anywhere;color:#10263f}
+.settings-banner {background:linear-gradient(110deg,var(--color-navy-950),var(--color-navy-800));border-radius:1.25rem;padding:1.5rem;color:white}
+.settings-banner p {font-size:.76rem;color:var(--color-gold);letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+.settings-banner h1 {color:white;font-size:clamp(1.5rem,3vw,2rem);font-weight:700}
+.settings-box {display:block;min-width:0;border:1px solid #dbe4ee;border-radius:1rem;background:white;padding:1.1rem;box-shadow:0 3px 12px #10263f08}
+.settings-box h2 {font-weight:650;font-size:1.1rem}
+.settings-home [role=tablist] {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));min-width:0;background:#e7eef5;border-radius:1rem;padding:.3rem}
+.settings-home [role=tab] {border:0;white-space:normal;border-radius:.75rem;min-height:44px;padding:.4rem;color:#415670}
+.settings-home [aria-selected=true] {background:#12345a;color:white}
+@media(max-width:48rem){
+  .settings-home :is(button,select,a,input,textarea) {min-height:44px}
+  .settings-home input[type=checkbox] {min-height:0}
+  .settings-home :is(select,input,textarea) {min-width:0;font-size:1rem}
+  .settings-home [role=tab] {font-size:.77rem}
+}

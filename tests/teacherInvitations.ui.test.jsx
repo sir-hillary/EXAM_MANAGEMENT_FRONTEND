@@ -74,3 +74,45 @@ it("addresses a single WhatsApp chat when a number is available and otherwise le
   expect(url.searchParams.get("text")).not.toContain(item.code);
   expect(new URL(whatsappLink(item)).pathname).toBe("/");
 });
+it("activates staff and clears the fragment and waits for an explicit activation submission", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(null, "", "/activate-staff#token=" + item.token);
+  render(
+    <MemoryRouter>
+      <ActivateTeacher staff />
+    </MemoryRouter>,
+  );
+  expect(location.hash).toBe("");
+  expect(client.post).not.toHaveBeenCalled();
+  await user.type(screen.getByLabelText("School email"), "teacher@example.org");
+  await user.type(screen.getByLabelText("Activation code"), item.code);
+  await user.type(screen.getByLabelText("New password"), "TeacherPassword99");
+  await user.click(screen.getByText("Activate account"));
+  await waitFor(() =>
+    expect(client.post).toHaveBeenCalledWith(
+      "/auth/staff-invitations/accept",
+      expect.objectContaining({ token: item.token, code: item.code }),
+    ),
+  );
+});
+
+it("activates the invited administrator only after password confirmation", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(null, "", "/activate-admin#token=" + item.token);
+  render(<MemoryRouter><ActivateTeacher administrator /></MemoryRouter>);
+  expect(location.hash).toBe("");
+  await user.type(screen.getByLabelText("School email"), "admin@example.org");
+  await user.type(screen.getByLabelText("Activation code"), item.code);
+  await user.type(screen.getByLabelText("New password"), "AdminPassword99");
+  const confirm = screen.getByLabelText("Confirm password");
+  await user.type(confirm, "mismatch");
+  await user.click(screen.getByText("Activate account"));
+  expect(client.post).not.toHaveBeenCalled();
+  await user.clear(confirm);
+  await user.type(confirm, "AdminPassword99");
+  await user.click(screen.getByText("Activate account"));
+  expect(client.post).toHaveBeenCalledWith("/auth/admin-invitations/accept", {
+    token: item.token, code: item.code, email: "admin@example.org", password: "AdminPassword99",
+  });
+  expect(await screen.findByText("Sign in to set up your school")).toBeTruthy();
+});

@@ -50,7 +50,9 @@ test("examination API uses mounted routes and canonical request bodies", async (
       ["post", "/examinations/exam-id/classes/class-id/rosters/initialize"],
       ["patch", "/examinations/exam-id/classes/class-id/rosters/roster-id"],
     ]);
-    assert.equal(requests[0].headers.Authorization, "Bearer test-token");
+    assert.equal(requests[0].headers.Authorization, undefined);
+    assert.equal(requests[0].withCredentials, true);
+    assert.equal(requests[0].headers["X-EMS-Client"], "browser");
     assert.deepEqual(requests[0].params, { page: 2, limit: 20, status: "DRAFT", term_id: "term-id" });
     assert.deepEqual(JSON.parse(requests[7].data), { class_id: "class-id" });
     assert.deepEqual(JSON.parse(requests[10].data), { class_subject_allocation_id: "offering-id" });

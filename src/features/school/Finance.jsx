@@ -1,3 +1,12 @@
+import OpeningBatches from "./OpeningBatches";
+import OpeningImport from "./OpeningImport";
+import { useAuth } from "../../context/AuthContext";
+import { hasDuty } from "../settings/accessRules";
+import Fees from "./Fees";
+import { DocumentButton } from "./FinanceCommon";
+import "./finance.css";
+import FeeBreakdown from "./FeeBreakdown";
+import { nairobiDay, shiftDay } from "../dashboard/analytics";
 import ReportTable from "./ReportTable.jsx";
 import MpesaHistory from "./MpesaHistory";
 import FeeReminders from "./FeeReminders";
@@ -14,6 +23,7 @@ const tabs = [
   "Balances",
   "Student account",
   "Bulk invoices",
+  "Opening balances",
   "Collections",
   "Receipts",
   "M-Pesa",
@@ -37,14 +47,7 @@ function Overview({ filters }) {
       <Load query={q}>
         {({ totals: t, by_kind }) => (
           <>
-            <Metrics
-              values={{
-                Billed: t.billed,
-                "Net payments": t.payments,
-                Outstanding: t.outstanding,
-                "Past term arrears": t.arrears,
-              }}
-            />
+            <FeeBreakdown totals={t} />
             <p>
               {t.learners} students · {t.open_invoices} open of {t.invoices} invoices. Admission credits and
               awards reduce balances separately from payments.
@@ -68,7 +71,7 @@ function Overview({ filters }) {
     </Panel>
   );
 }
-function Report({ tab, open }) {
+function Report({ tab, open, delegated }) {
   const [filters, set] = useState({});
   const [page, go] = useState(1);
   const invoices = tab === "Balances",
@@ -95,7 +98,7 @@ function Report({ tab, open }) {
   const columns = invoices
     ? {
         Student: (r) => (
-          <button className="font-medium text-blue-700 underline" onClick={() => open(r.learner_id)}>
+          <button className="font-medium text-blue-700 underline" onClick={() => open(r.learner_id, person(r))}>
             {person(r)}
           </button>
         ),
@@ -139,9 +142,25 @@ function Report({ tab, open }) {
           </button>
         }
       >
+        {!invoices && (
+          <div className="flex flex-wrap gap-2">
+            {[1, 7, 30].map((days) => (
+              <button
+                key={days}
+                className="btn-secondary"
+                onClick={() => {
+                  const to = nairobiDay();
+                  change({ from: shiftDay(to, 1 - days), to });
+                }}
+              >
+                {days === 1 ? "Today" : "Last " + days + " days"}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {invoices ? (
-            <TermScope value={filters} change={change} />
+            delegated ? null : <TermScope value={filters} change={change} />
           ) : (
             <>
               {field("from", "From (Nairobi)", null, "date")}
@@ -151,7 +170,7 @@ function Report({ tab, open }) {
           {!audit && field("kind", "Category", ["SCHOOL", "EXAM"])}
           {!audit && !invoices && (
             <>
-              {field("source", "Source", ["ADMISSION", "PAYMENT"])}
+              {field("source", "Source", ["ADMISSION", "PAYMENT", "OPENING"])}
               {field("method", "Payment method", ["CASH", "BANK", "MPESA"])}
             </>
           )}
@@ -248,28 +267,88 @@ function Report({ tab, open }) {
   );
 }
 export default function Finance() {
-  const [tab, set] = useState("Balances");
+  const {role,access,user} = useAuth();
+  const delegated = !["admin","SCHOOL_ADMIN"].includes(role) && hasDuty(access,"finance.read");
+  const [name,setName] = useState("");
+  const admin = ["admin","SCHOOL_ADMIN"].includes(role);
+  const [selected, set] = useState("Balances");
+  const tab = !admin && selected === "Opening balances" ? "Balances" : selected;
   const [id, choose] = useState("");
+  const [tracking, track] = useState(null);
+  function navigate(next, context = null) {
+    track(context);
+    set(next);
+    document.getElementById("tab-" + next)?.focus();
+  }
   return (
-    <div className="min-w-0 space-y-5">
-      <h1 className="text-2xl font-bold text-slate-900">Finance</h1>
-      <Tabs tabs={tabs} active={tab} onChange={set} ariaLabel="Finance tools" />
+    <div className="finance-workspace min-w-0 space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-bold tracking-widest uppercase text-teal-700">School accounts</p>
+          <h1 className="text-3xl font-bold text-slate-900">Finance</h1>
+        </div>
+        {!delegated && tab !== "Student account" && (
+          <button className="btn-primary" onClick={() => navigate("Student account")}>
+            Open student ledger
+          </button>
+        )}
+      </header>
+      <Tabs
+        tabs={delegated ? tabs.filter(t=>["Balances","Collections","Receipts"].includes(t.key) || (id && t.key==="Student account")) : tabs.filter(t=>admin || t.key!=="Opening balances")}
+        active={tab}
+        onChange={(next) => {
+          track(null);
+          set(next);
+        }}
+        ariaLabel="Finance tools"
+      />
       <div role="tabpanel" className="space-y-5">
-        {tab === "Student account" ? (
-          <Account id={id} choose={choose} />
+        {tab === "Student account" && delegated ? (
+          <Panel title={name} action={<DocumentButton id={id} />}>
+            <Fees key={id} student={{id}} delegated collect={hasDuty(access,"finance.collect")} />
+          </Panel>
+        ) : tab === "Student account" ? (
+          <Account
+            id={id}
+            choose={choose}
+            onTrack={(invoice, requestId) => navigate("M-Pesa", { invoice, requestId })}
+          />
+        ) : admin && tab === "Opening balances" ? (
+          <div key={user?.id ?? user?.email} className="space-y-5">
+            <OpeningImport />
+            <OpeningBatches open={(learner) => { choose(learner); navigate("Student account"); }} />
+          </div>
         ) : tab === "Bulk invoices" ? (
           <Billing />
         ) : tab === "M-Pesa" ? (
-          <MpesaHistory />
+          <>
+            {tracking && (
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <button className="btn-secondary" onClick={() => navigate("Student account")}>
+                  Back to student account
+                </button>
+                <span>
+                  Invoice history · {tracking.invoice.examination_title || tracking.invoice.kind} ·{" "}
+                  {tracking.invoice.term_name} {tracking.invoice.academic_year}
+                </span>
+                <button className="text-blue-700 underline" onClick={() => track(null)}>
+                  All requests
+                </button>
+              </div>
+            )}
+            <MpesaHistory key={tracking?.invoice.id || "all"} tracking={tracking} />
+          </>
         ) : tab === "Reminders" ? (
           <FeeReminders />
         ) : (
           <Report
             key={tab}
             tab={tab}
-            open={(value) => {
+            delegated={delegated}
+            open={(value,label) => {
+              setName(label);
               choose(value);
-              set("Student account");
+              navigate("Student account");
             }}
           />
         )}

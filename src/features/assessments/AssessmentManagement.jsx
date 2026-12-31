@@ -1,3 +1,5 @@
+import { allPages } from "../../api/examinationTemplates.api";
+import "../examinations/examWorkspace.css";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Clock3, Copy, ExternalLink, RotateCcw } from "lucide-react";
@@ -110,11 +112,11 @@ export default function AssessmentManagement() {
   });
   const examinationsQuery = useQuery({
     queryKey: ["assessment-management", "examinations"],
-    queryFn: () => examinationsApi.list({ page: 1, limit: 100 }),
+    queryFn: () => allPages(examinationsApi.list, { workflow: "CLASS" }),
   });
   const classesQuery = useQuery({
     queryKey: ["assessment-management", "classes", filters.examinationId],
-    queryFn: () => examinationsApi.classes(filters.examinationId, { page: 1, limit: 100 }),
+    queryFn: () => allPages((params) => examinationsApi.classes(filters.examinationId, params)),
     enabled: Boolean(filters.examinationId),
   });
   const historyQuery = useQuery({
@@ -135,8 +137,8 @@ export default function AssessmentManagement() {
   const visibleRecords = records.filter((row) => !filters.subject || row.subject_id === filters.subject);
   const subjects = [...new Map(records.map((row) => [row.subject_id, row.subject_name])).entries()];
   const meta = papersQuery.data?.meta;
-  const examinationOptions = examinationsQuery.data?.data ?? [];
-  const classOptions = classesQuery.data?.data ?? [];
+  const examinationOptions = examinationsQuery.data ?? [];
+  const classOptions = classesQuery.data ?? [];
   const setFilter = (key, value) => {
     setPage(1);
     setFilters((current) => ({ ...current, [key]: value, ...(key === "examinationId" ? { classId: "" } : {}) }));
@@ -153,8 +155,9 @@ export default function AssessmentManagement() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5">
+    <div className="exam-workspace mx-auto w-full max-w-7xl space-y-5">
       <PageHeader
+        action={<Link className="btn-primary" to="/assessments/division">Division papers</Link>}
         title="Assessment management"
         description="Monitor paper completion, inspect audit history and reopen submitted papers when required."
       />
@@ -252,6 +255,7 @@ export default function AssessmentManagement() {
                         {Number(row.incomplete_count) > 0 ? ` · ${row.incomplete_count} incomplete` : ""}
                         {row.is_complete ? " · Ready for submission" : ""}
                       </p>
+                      {Number(row.roster_count) > 0 && <progress className="exam-progress" aria-label={row.paper_title+" completion"} value={row.resolved_count} max={row.roster_count} />}
                       {row.submitted_at ? <p className="mt-1 text-xs text-slate-500">Submitted {formatAssessmentDate(row.submitted_at)}</p> : null}
                     </div>
                     <div className="flex flex-wrap gap-2">

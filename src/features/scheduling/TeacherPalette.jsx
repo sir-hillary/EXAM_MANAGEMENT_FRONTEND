@@ -1,7 +1,15 @@
+import { useState } from "react";
 import { Check } from "lucide-react";
 import { pairKey, subjectColor } from "./timetablePalette.js";
 
 export function TeacherPalette({ offerings, selected, onSelect, matches, painting = false }) {
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const visible = offerings.flatMap(item => {
+    if (!query || [item.subject_code, item.subject_name].join(" ").toLowerCase().includes(query)) return [item];
+    const teachers = item.teachers.filter(t => t.teacher_name.toLowerCase().includes(query));
+    return teachers.length ? [{ ...item, teachers }] : [];
+  });
   return (
     <section aria-label="Eligible teacher palette" className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -15,8 +23,11 @@ export function TeacherPalette({ offerings, selected, onSelect, matches, paintin
             {painting ? "Choose a subject and teacher, then click or drag across lesson slots." : selected ? `${matches} matching ${matches === 1 ? "lesson" : "lessons"} this week`
               : "Select a teacher to highlight their lessons for that subject. Assignments cover the full timetable date range."}
           </p>
+          <input aria-label="Search palette" className="input-field" type="search"
+            placeholder="Search by subject, code or teacher" value={search} onChange={e => setSearch(e.target.value)} />
+          {!visible.length && <p>No matching subjects or teachers.</p>}
           <div className="grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
-            {offerings.map(offering => (
+            {visible.map(offering => (
               <div key={offering.class_subject_allocation_id}
                 className={`rounded-lg border-l-4 p-2.5 wrap-anywhere ${subjectColor(offering)}`}>
                 <div className="mb-1.5 text-sm font-semibold text-slate-900">

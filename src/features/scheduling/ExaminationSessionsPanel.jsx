@@ -1,3 +1,4 @@
+import SchoolCalendar from "./SchoolCalendar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -91,7 +92,8 @@ function SessionDetailDialog({ sessionId, labels, onClose }) {
   const rosterLabel = ROSTER_LABELS[session?.roster_source] || "Learner roster";
 
   return (
-    <Dialog title="Examination session" onClose={onClose} width="xl">
+    <Dialog title="Examination session" onClose={onClose} width="xl"
+        headerAction={<button type="button" className="btn-secondary min-h-11" onClick={onClose}>Close</button>}>
       {detailQuery.isLoading && <p role="status" className="text-sm text-slate-500">Loading session…</p>}
       <LoadError query={detailQuery} />
       {detailQuery.isSuccess && session && (
@@ -148,7 +150,7 @@ function SessionDetailDialog({ sessionId, labels, onClose }) {
   );
 }
 
-export default function ExaminationSessionsPanel() {
+export default function ExaminationSessionsPanel({ calendar = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const labels = useSessionLabels();
   const [page, setPage] = useState(1);
@@ -191,10 +193,16 @@ export default function ExaminationSessionsPanel() {
     date_to: dateTo || undefined,
   };
   const sessionsQuery = useQuery({
+    enabled: !calendar,
     queryKey: ["scheduling", "sessions", params],
     queryFn: () => schedulingApi.sessions(params),
   });
   const rows = Array.isArray(sessionsQuery.data?.data) ? sessionsQuery.data.data : [];
+
+  if (calendar) return <>
+    <SchoolCalendar labels={labels} onSession={setSelectedId} />
+    {selectedId && <SessionDetailDialog sessionId={selectedId} labels={labels} onClose={() => setSelectedId(null)} />}
+  </>;
 
   const resetPage = (apply) => {
     apply();
@@ -203,7 +211,7 @@ export default function ExaminationSessionsPanel() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-3" aria-label="Session filters">
+      <div className="schedule-panel flex flex-wrap gap-3" aria-label="Session filters">
         {labels.isAdmin && (
           <label className="text-sm">
             <span className="mb-1 block font-medium text-slate-700">Examination</span>
@@ -284,7 +292,7 @@ export default function ExaminationSessionsPanel() {
 
       {rows.length > 0 && (
         <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <table className="table-compact w-full min-w-[760px]">
+          <table className="schedule-records table-compact w-full min-w-[760px]">
             <thead>
               <tr>
                 <th>Starts</th>
@@ -300,14 +308,14 @@ export default function ExaminationSessionsPanel() {
             <tbody>
               {rows.map((session) => (
                 <tr key={session.id}>
-                  <td>{formatSessionTimestamp(session.starts_at)}</td>
-                  <td>{formatSessionTimestamp(session.ends_at)}</td>
-                  <td>{labels.examinationLabel(session.examination_id)}</td>
-                  <td>{labels.classLabel(session.class_id)}</td>
-                  <td>{labelOrId(null, session.paper_id)}</td>
-                  <td>{session.location || "—"}</td>
-                  <td><StatusBadge status={session.status} /></td>
-                  <td>
+                  <td data-label="Starts">{formatSessionTimestamp(session.starts_at)}</td>
+                  <td data-label="Ends">{formatSessionTimestamp(session.ends_at)}</td>
+                  <td data-label="Examination">{labels.examinationLabel(session.examination_id)}</td>
+                  <td data-label="Class">{labels.classLabel(session.class_id)}</td>
+                  <td data-label="Paper">{labelOrId(null, session.paper_id)}</td>
+                  <td data-label="Location">{session.location || "—"}</td>
+                  <td data-label="Status"><StatusBadge status={session.status} /></td>
+                  <td data-label="Actions">
                     <button
                       type="button"
                       className="btn-secondary inline-flex items-center gap-1.5"

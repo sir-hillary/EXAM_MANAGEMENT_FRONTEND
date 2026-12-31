@@ -1,3 +1,4 @@
+import { useSchoolBrand, palette } from "../../schoolConfig";
 import { forwardRef } from "react";
 
 const GRADE_COLORS = {
@@ -20,7 +21,7 @@ const GRADE_POINTS = {
   AE1: 4, AE2: 3, BE1: 2, BE2: 1,
 };
 
-const COLORS = {
+const baseColors = {
   navy:      "#17233c",
   navyLight: "#243452",
   gold:      "#c9a84c",
@@ -130,12 +131,17 @@ const ClassPerformancePDF = forwardRef(function ClassPerformancePDF(
   {
     data,
     examType,
-    schoolName    = "MUKURU OUTREACH ACADEMY",
-    schoolMotto   = "learning · achieving · together",
-    schoolAddress = "P.O.BOX 402-00507",
+    schoolName: suppliedName,
+    schoolMotto: suppliedMotto,
+    schoolAddress = "",
   },
   ref,
 ) {
+  const brand = useSchoolBrand();
+  const schoolName = suppliedName || brand.name;
+  const schoolMotto = suppliedMotto ?? brand.motto;
+  const { surface, highlight } = palette(brand);
+  const COLORS = { ...baseColors, navy: surface, gold: highlight, goldLight: highlight };
   if (!data) return null;
 
   const {
@@ -583,7 +589,7 @@ const ClassPerformancePDF = forwardRef(function ClassPerformancePDF(
           {schoolName} · Class Performance Report
         </span>
         <span style={{ color: COLORS.goldLight, fontSize: "7px", fontWeight: "600" }}>
-          {generatedOn} · Exam Management System
+          {generatedOn} · School Management System
         </span>
       </div>
     </div>

@@ -270,3 +270,17 @@ describe("teaching administration", () => {
     }));
   });
 });
+
+it("retains teacher invitation selections across directory layouts", async () => {
+  const user = userEvent.setup();
+  mount(<TeachingManagement />);
+  const label = "Select Ada Lovelace for invitation";
+  await user.click(await screen.findByLabelText(label));
+  await user.click(screen.getByRole("button", {name:"List"}));
+  expect(screen.getByRole("button", {name:"List"}).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getAllByLabelText(label).every(input => input.checked)).toBe(true);
+  await user.click(screen.getByRole("button", {name:"Cards"}));
+  screen.getByText("Prepare WhatsApp links (1)");
+  await user.click(screen.getByText("Clear selection"));
+  expect(screen.getByLabelText(label).checked).toBe(false);
+});

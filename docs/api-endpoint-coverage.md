@@ -416,3 +416,30 @@ removed because those source files continue to import them.
 | `/api/dashboard` | GET `/stats`, `/teacher-stats` | Legacy admin, legacy teacher respectively; old schema |
 | `/api/banners` | GET `/`; GET `/all`; POST `/`, `/reorder`; PATCH, DELETE `/:id` | Public active banners; other actions legacy admin; blocked locally because `banners` is absent from canonical schema |
 | `/health` | GET | Public service health; excluded from user workflows |
+
+### Browser session transport
+
+Use the shared credentialed API client. Sign-in and GET /api/auth/me return
+the user in data and a session-specific csrf_token. Only an opaque tab-sync
+marker (ems.session) persists in localStorage. The browser owns the HttpOnly
+cookie. Keep CSRF proofs in memory and out of URLs. POST /api/auth/logout
+clears this browser's cookie. Logout-all and password changes revoke the
+session generation. Keep signed storage uploads credential-free.
+
+Use localhost for both local servers. Production needs HTTPS, a dedicated
+school API hostname and the exact frontend ALLOWED_ORIGIN in the backend.
+
+### Temporary access interruptions
+
+Protected routes hide their contents during failed identity or permission
+checks. After a transient error the recovery screen retries the read after
+15 seconds or when connectivity returns. Access must be verified before
+the workspace reopens. Protected caches and open drafts can be discarded.
+
+For HTTP 429 the shared client normalizes Retry-After (seconds or HTTP date)
+to retryAt in milliseconds. When cross-origin headers are unavailable, the
+fallback is 60 seconds for access checks and 15 minutes for sign-in, invitation
+acceptance and password changes. Expose Retry-After through API CORS to use
+the precise remaining interval on a separate origin. Sign-in and activation
+forms show a countdown and require manual resubmission. Mutations are never
+automatically retried by the recovery screen.

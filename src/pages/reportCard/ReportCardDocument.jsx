@@ -1,3 +1,4 @@
+import { useSchoolBrand, palette } from "../../schoolConfig";
 import { forwardRef } from "react";
 
 const GRADE_COLORS = {
@@ -96,13 +97,17 @@ const ReportCardDocument = forwardRef(function ReportCardDocument(
   {
     report,
     examType,
-    schoolName = "MUKURU OUTREACH ACADEMY",
-    schoolMotto = "Learning and achieving together",
+    schoolName: suppliedName,
+    schoolMotto: suppliedMotto,
     closingDate = null,
     openingDate = null,
   },
   ref,
 ) {
+  const brand = useSchoolBrand();
+  const schoolName = suppliedName || brand.name;
+  const schoolMotto = suppliedMotto ?? brand.motto;
+  const { surface, highlight } = palette(brand);
   if (!report) return null;
 
   const { student, class: cls, term, division, exams, summary } = report;
@@ -178,7 +183,7 @@ const ReportCardDocument = forwardRef(function ReportCardDocument(
       {/* ── Header ─────────────────────────────────────────────────── */}
       <div
         style={{
-          background: "linear-gradient(135deg,#1a2744 0%,#0f1a30 100%)",
+          background: surface,
           padding: "18px 28px 14px",
         }}
       >
@@ -195,7 +200,7 @@ const ReportCardDocument = forwardRef(function ReportCardDocument(
                 width: "46px",
                 height: "46px",
                 borderRadius: "50%",
-                background: "linear-gradient(135deg,#c9a84c,#e8cc85)",
+                background: highlight,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -239,7 +244,7 @@ const ReportCardDocument = forwardRef(function ReportCardDocument(
           <div style={{ textAlign: "right" }}>
             <div
               style={{
-                background: "linear-gradient(135deg,#c9a84c,#e8cc85)",
+                background: highlight,
                 color: "#1a2744",
                 padding: "4px 12px",
                 borderRadius: "16px",

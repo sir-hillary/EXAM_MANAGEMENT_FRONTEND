@@ -1,17 +1,17 @@
 import Modal from "../../components/ui/Dialog";
 import { useIsMutating } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSchool, useSave, usePlacement } from "./useSchool";
+import { useSchool, useSave } from "./useSchool";
 import { ErrorMessage } from "../academic/AcademicCommon";
 
 export function Panel({ title, children, action }) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
       <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-100 px-5 py-4">
         <h2 className="font-semibold text-slate-900">{title}</h2>
         {action}
       </div>
-      <div className="p-5 space-y-4 text-sm text-slate-700">{children}</div>
+      <div className="p-3 sm:p-5 space-y-4 text-sm text-slate-700">{children}</div>
     </section>
   );
 }
@@ -112,29 +112,12 @@ export function PlanPicker({ plans, ...props }) {
     />
   );
 }
-export function ClassChoice({ plan, ...props }) {
-  const choice = usePlacement(plan);
-  return <Placement choice={choice} exception {...props} />;
-}
-export function Placement({ choice: { items, error }, exception = false, ...props }) {
-  if (error) return <ErrorMessage error={error} />;
-  if (!items) return <p>Checking classes…</p>;
-  if (items.length === 0) return <p role="alert">No active class for this grade and year.</p>;
-  if (items.length === 1)
-    return <p className="rounded-lg bg-blue-50 p-3">Class assigned automatically · {items[0].name}</p>;
-  return (
-    <>
-      <Field label="Stream override (optional)" name="class_id" optional options={items} {...props} />
-      {!exception && <Balance />}
-    </>
-  );
-}
 export function Balance() {
   return (
     <Field
       label="Automatic allocation"
       name="balance"
-      defaultValue="SIZE"
+      optional
       options={[
         { id: "SIZE", name: "Smallest class" },
         { id: "GENDER", name: "Balance by gender" },
@@ -143,14 +126,14 @@ export function Balance() {
     />
   );
 }
-export function Pager({ page, setPage, count }) {
+export function Pager({ page, setPage, hasNext }) {
   return (
-    <div className="flex items-center justify-end gap-3">
+    <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-end">
       <button className="btn-secondary" disabled={page === 1} onClick={() => setPage(page - 1)}>
         Previous
       </button>
       Page {page}
-      <button className="btn-secondary" disabled={count < 20} onClick={() => setPage(page + 1)}>
+      <button className="btn-secondary" disabled={!hasNext} onClick={() => setPage(page + 1)}>
         Next
       </button>
     </div>
@@ -162,26 +145,35 @@ export function List({ path, values, filter, children }) {
   const query = useSchool(path + "?page=" + page + "&limit=20" + (status ? "&" + filter + "=" + status : ""));
   return (
     <>
-      <label className="block max-w-xs">
-        Filter by {filter}
-        <select
-          className="input-field"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All</option>
-          {values.map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </select>
-      </label>
+      <div
+        role="group"
+        aria-label={"Filter by " + filter}
+        className="flex gap-2 overflow-x-auto overscroll-x-contain pb-1"
+      >
+        {["", ...values].map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={status === value}
+            onClick={() => {
+              setStatus(value);
+              setPage(1);
+            }}
+            className="min-h-11 shrink-0 rounded-full border border-slate-200 px-4 text-sm font-medium text-slate-600 aria-pressed:border-teal-700 aria-pressed:bg-teal-700 aria-pressed:text-white"
+          >
+            {value ? value[0] + value.slice(1).toLowerCase().replaceAll("_", " ") : "All"}
+          </button>
+        ))}
+      </div>
+      {filter === "stage" && status === "ACCEPTED" && (
+        <p className="text-xs text-slate-600">Accepted applications include completed enrollments.</p>
+      )}
       <Load query={query} empty="No matching records.">
         {children}
       </Load>
-      <Pager page={page} setPage={setPage} count={query.data?.length ?? 0} />
+      {(page > 1 || query.data?.length === 20) && (
+        <Pager page={page} setPage={setPage} hasNext={query.data?.length === 20} />
+      )}
     </>
   );
 }

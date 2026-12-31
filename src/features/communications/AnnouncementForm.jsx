@@ -54,6 +54,7 @@ export default function AnnouncementForm({ announcementId, classes, isTeacher, o
     },
   });
   const { register, handleSubmit, reset, control, formState: { errors } } = form;
+  const [headline, message] = useWatch({ control, name: ["title", "body"] });
   const audience = useWatch({ control, name: "audience" });
   const watchedStatus = useWatch({ control, name: "status" });
   const selectedClassIds = useWatch({ control, name: "class_ids" }) ?? [];
@@ -189,6 +190,7 @@ export default function AnnouncementForm({ announcementId, classes, isTeacher, o
               placeholder="Announcement details"
               {...register("body")}
             />
+            <p className="text-right text-xs text-slate-500">{message?.length || 0} / 2000</p>
             {errors.body && <p role="alert" className="mt-1 text-xs text-red-600">{errors.body.message}</p>}
           </div>
 
@@ -281,6 +283,12 @@ export default function AnnouncementForm({ announcementId, classes, isTeacher, o
             {errors.expires_at && <p role="alert" className="mt-1 text-xs text-red-600">{errors.expires_at.message}</p>}
           </div>
 
+          <details className="rounded-xl border border-teal-100 bg-teal-50 p-4 text-sm text-teal-950">
+            <summary className="cursor-pointer font-semibold">Preview announcement</summary>
+            <p className="mt-3 text-xs">{audience === "SCHOOLWIDE" ? "Schoolwide" : selectedClassIds.length + " classes selected"}</p>
+            <h3 className="mt-2 font-bold break-words">{headline || "Untitled"}</h3>
+            <p className="mt-1 whitespace-pre-wrap break-words">{message || "Add a message to preview it here."}</p>
+          </details>
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
             <button type="button" className="btn-secondary w-full sm:w-auto justify-center" onClick={onClose}>
               Cancel

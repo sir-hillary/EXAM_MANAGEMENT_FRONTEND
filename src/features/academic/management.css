@@ -1,0 +1,170 @@
+.management-home {
+  color: #112d4b;
+  min-width: 0;
+}
+.management-nav,
+.management-switch {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  background: #e7eef5;
+  padding: 0.3rem;
+  border-radius: 1rem;
+}
+.management-switch {
+  grid-template-columns: 1fr 1fr;
+  padding: 0.2rem;
+  border-radius: 0.8rem;
+}
+.management-nav button,
+.management-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #40546c;
+  padding: 0.5rem;
+}
+.management-nav button:hover,
+.management-switch button:hover {
+  background: #fff;
+}
+.management-nav [aria-current="page"],
+.management-nav [aria-current="page"]:hover,
+.management-switch [aria-pressed="true"],
+.management-switch [aria-pressed="true"]:hover {
+  background: #12345a;
+  color: white;
+  box-shadow: 0 3px 6px #0f314826;
+}
+.management-nav svg {
+  flex-shrink: 0;
+}
+.management-panel {
+  background: white;
+  border: 1px solid #dfe6ef;
+  border-radius: 1.25rem;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  box-shadow: 0 3px 12px #132e4b06;
+}
+.management-panel > div:first-child {
+  border-bottom: 1px solid #e5edf3;
+  padding-bottom: 1rem;
+}
+.management-panel > div.grid > label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #40546c;
+}
+.management-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1rem;
+}
+.management-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  border-radius: 1rem;
+  border: 1px solid #dbe5ed;
+  background: linear-gradient(#f6faff, white 6rem);
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.management-card:focus-within,
+.management-card:hover {
+  border-color: #83bdb7;
+  box-shadow: 0 4px 14px #12345a0d;
+}
+.management-card dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+}
+.management-card dt {
+  font-size: 0.8rem;
+  color: #55677f;
+  flex-shrink: 0;
+}
+.management-card dd {
+  font-size: 0.875rem;
+  text-align: right;
+  font-weight: 500;
+}
+.management-card footer {
+  border-top: 1px solid #e6edf4;
+  padding-top: 0.8rem;
+  margin-top: auto;
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.management-card footer button {
+  flex: 1 0 auto;
+}
+.management-card input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: #087e75;
+  cursor: pointer;
+}
+.management-card:has(input:checked) {
+  border-color: teal;
+  background: #f1fcfa;
+}
+.management-list .flex.justify-end {
+  flex-wrap: wrap;
+}
+.management-list span {
+  overflow-wrap: anywhere;
+}
+.record-state {
+  display: inline-flex;
+  padding: 0.18rem 0.6rem;
+  border-radius: 2rem;
+  font-weight: 600;
+  font-size: 0.75rem;
+  background: #edf1f7;
+  color: #42566c;
+}
+.record-state[data-state="ACTIVE"] {
+  background: #def7ef;
+  color: #11634e;
+}
+.record-state[data-state="PLANNED"] {
+  background: #e1edff;
+  color: #194b85;
+}
+@media (min-width: 75rem) {
+  .management-nav.academic-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 48rem) {
+  .management-nav button {
+    flex-direction: column;
+    font-size: 0.75rem;
+    padding: 0.45rem 0.15rem;
+    overflow-wrap: anywhere;
+  }
+  .management-home :is(button, select, input:not([type="checkbox"])) {
+    min-height: 44px;
+  }
+  .management-home :is(input, select, textarea) {
+    max-width: 100%;
+    font-size: 1rem;
+  }
+  .management-card {
+    padding: 0.8rem;
+  }
+  .management-card footer button {
+    flex-basis: 40%;
+  }
+}

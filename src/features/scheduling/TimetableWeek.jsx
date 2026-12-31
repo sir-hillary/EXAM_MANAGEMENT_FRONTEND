@@ -1,3 +1,4 @@
+import DayFocus from "./DayFocus";
 import { useState } from "react";
 import { CalendarDays, Check, List, MapPin, Pencil, Trash2 } from "lucide-react";
 import { useTimetablePalette } from "../../hooks/useTimetableBuilder.js";
@@ -8,9 +9,14 @@ import { pairKey, subjectColor } from "./timetablePalette.js";
 
 function WeekGrid({ entries, selected, editable, onEdit, onRemove, emptyState }) {
   const slots = new Map(entries.map(entry => [`${entry.day_of_week}:${entry.period}`, entry]));
-  const days = [1, 2, 3, 4, 5, 6, 7].filter(day => day <= 5 || entries.some(entry => entry.day_of_week === day));
+  const [dayFilter, setDayFilter] = useState(0);
+  const allDays = [1, 2, 3, 4, 5, 6, 7].filter(day => day <= 5 || entries.some(entry => entry.day_of_week === day));
+  const day = allDays.includes(dayFilter) ? dayFilter : 0;
+  const days = day ? [day] : allDays;
   const periods = Array.from({ length: Math.max(0, ...entries.map(entry => entry.period)) }, (_, i) => i + 1);
   return (
+    <>
+    <DayFocus days={allDays} day={day} onChange={setDayFilter} entries={entries} />
     <div role="region" aria-label="Weekly lessons" tabIndex={0}
       className="max-h-[52vh] overflow-auto rounded-xl border border-slate-200">
       <table className="w-full table-fixed border-separate border-spacing-0 text-left text-xs"
@@ -56,6 +62,7 @@ function WeekGrid({ entries, selected, editable, onEdit, onRemove, emptyState })
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

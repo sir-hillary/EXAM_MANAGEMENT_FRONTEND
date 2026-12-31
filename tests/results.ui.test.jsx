@@ -139,6 +139,7 @@ describe("administrator result workflow", () => {
     const user = userEvent.setup();
     renderReview();
     await selectAdminScope(user);
+    expect(examinationsApi.list).toHaveBeenCalledWith({workflow: "CLASS", page: 1, limit: 20});
 
     expect((await screen.findAllByText(/Ada Lovelace · A-001/)).length).toBeGreaterThan(0);
     expect(await screen.findByText(/Inputs complete · not calculated/)).toBeTruthy();
@@ -400,6 +401,12 @@ describe("published learner and guardian results", () => {
     expect(screen.getAllByText("Version 2").length).toBeGreaterThan(0);
     expect(learnerPortalApi.published).toHaveBeenCalledWith(learnerId, 1);
     expect(screen.queryByText(/grade/i)).toBeNull();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "List" }));
+    expect(screen.getAllByText("75.00%").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: "Cards" }));
+    expect(screen.getByText("75.00%")).toBeTruthy();
+    expect(learnerPortalApi.published).toHaveBeenCalledTimes(1);
   });
 
   it("lets a guardian choose only a backend-authorized linked learner", async () => {

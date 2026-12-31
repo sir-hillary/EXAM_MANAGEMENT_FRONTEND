@@ -1,3 +1,4 @@
+import "../examinations/examWorkspace.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ClipboardCheck } from "lucide-react";
@@ -47,12 +48,18 @@ export default function AssessmentWorkspace() {
   const meta = papersQuery.data?.meta;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="exam-workspace mx-auto w-full max-w-6xl space-y-6">
       <PageHeader
+        action={<Link className="btn-primary" to="/assessments/division">Division papers</Link>}
         title="My assessments"
         description="Open an examination paper assigned to your current class and subject responsibilities."
       />
 
+      {meta && <div className="exam-summary">
+        <div><strong>{meta.total}</strong> Assigned papers</div>
+        <div><strong>{visibleRows.length}</strong> Shown on this page</div>
+        <div><strong>{visibleRows.filter(row=>row.submission_status==="SUBMITTED").length}</strong> Submitted in view</div>
+      </div>}
       <section aria-label="Assigned paper filters" className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
         <label className="text-sm font-medium text-slate-800">
           Search assigned papers

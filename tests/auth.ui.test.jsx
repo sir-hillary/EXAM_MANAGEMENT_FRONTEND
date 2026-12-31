@@ -2,15 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Link, MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import AuthPage from "../src/pages/auth/AuthPage.jsx";
 import ProtectedRoute from "../src/components/ProtectedRoute.jsx";
 import { AuthProvider, useAuth } from "../src/context/AuthContext.jsx";
 import { authApi } from "../src/api";
 
+vi.mock("../src/api/access.api", () => ({ accessApi: { me: async () => ({ account_id: administrator.id, identity_roles: ["admin"], grants: [], school_permissions: ["access.manage"] }) } }));
+
 vi.mock("../src/api", () => ({
   authApi: {
     login: vi.fn(),
+    logout: vi.fn(),
     getMe: vi.fn(),
     changePassword: vi.fn(),
   },
@@ -24,6 +27,10 @@ const administrator = {
   roles: ["admin"],
   is_active: true,
 };
+
+function ReturnLocation() {
+  return <output>{useLocation().search}</output>;
+}
 
 function ProtectedDashboard() {
   const { user, logout } = useAuth();
@@ -63,6 +70,7 @@ function TestApplication({ initialPath = "/dashboard" }) {
               }
             />
             <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+              <Route path="/readiness" element={<ReturnLocation />} />
               <Route path="/dashboard" element={<ProtectedDashboard />} />
             </Route>
           </Routes>
@@ -76,16 +84,27 @@ describe("canonical frontend authentication flow", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.resetAllMocks();
-    authApi.getMe.mockResolvedValue({ data: administrator });
+    authApi.getMe.mockResolvedValue({ data: administrator, csrf_token: "restored" });
   });
 
   afterEach(() => {
     cleanup();
   });
 
+  it("keeps the examination and class in a shared readiness link across sign-in", async () => {
+    const user = userEvent.setup();
+    const search = "?examinationId=exam&classId=class";
+    authApi.login.mockResolvedValue({ data: administrator, csrf_token: "memory-only" });
+    render(<TestApplication initialPath={"/readiness" + search} />);
+    await user.type(await screen.findByLabelText("Email address"), administrator.email);
+    await user.type(screen.getByLabelText("Password"), "AdminPassword9");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(await screen.findByText(search)).toBeTruthy();
+  });
+
   it("logs in, allows the administrator route, then logs out and blocks that route", async () => {
     const user = userEvent.setup();
-    authApi.login.mockResolvedValue({ data: administrator, token: "signed-token" });
+    authApi.login.mockResolvedValue({ data: administrator, csrf_token: "memory-only" });
     render(<TestApplication />);
 
     await user.type(screen.getByLabelText("Email address"), administrator.email);
@@ -97,7 +116,9 @@ describe("canonical frontend authentication flow", () => {
       email: administrator.email,
       password: "AdminPassword9",
     });
-    expect(localStorage.getItem("token")).toBe("signed-token");
+    expect(localStorage.getItem("token")).toBeNull();
+    expect(localStorage.getItem("ems.session")).toBeTruthy();
+    expect(JSON.stringify(localStorage)).not.toContain("memory-only");
 
     await user.click(screen.getByRole("button", { name: "Log out" }));
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
@@ -112,17 +133,19 @@ describe("canonical frontend authentication flow", () => {
   });
 
   it("restores a saved session from the canonical current-user endpoint", async () => {
-    localStorage.setItem("token", "existing-token");
+    localStorage.setItem("ems.session", "existing-token");
     render(<TestApplication />);
 
     expect(await screen.findByText("School Administrator")).toBeTruthy();
     expect(authApi.getMe).toHaveBeenCalledOnce();
-    expect(localStorage.getItem("user")).toContain(administrator.email);
+    expect(localStorage.getItem("user")).toBeNull();
   });
 
   it("redesigned login presents branding while preserving form labels and IDs", async () => {
     render(<TestApplication initialPath="/login" />);
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
+    expect(screen.getByText("Students & admissions")).toBeTruthy();
+    expect(screen.getByText("Fees & payments")).toBeTruthy();
     expect(screen.getByText("Examinations & results")).toBeTruthy();
     expect(screen.getByText("Attendance management")).toBeTruthy();
     expect(screen.getByText("School communications")).toBeTruthy();
@@ -158,12 +181,39 @@ describe("canonical frontend authentication flow", () => {
   });
 
   it("clears an invalid saved session and redirects to login", async () => {
-    localStorage.setItem("token", "expired-token");
+    localStorage.setItem("ems.session", "expired-token");
     authApi.getMe.mockRejectedValue({ status: 401, message: "Token has expired" });
     render(<TestApplication />);
 
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
     expect(localStorage.getItem("token")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Administrator dashboard" })).toBeNull();
+  });
+
+  it("recovers an interrupted session restore on reconnect without dropping the protected route", async () => {
+    localStorage.setItem("ems.session", "saved");
+    authApi.getMe.mockReset().mockRejectedValueOnce({status:503})
+      .mockResolvedValue({data:administrator,csrf_token:"restored"});
+    render(<TestApplication />);
+    expect(await screen.findByText("Unable to verify your access")).toBeTruthy();
+    expect(screen.queryByText("Administrator dashboard")).toBeNull();
+    window.dispatchEvent(new Event("online"));
+    expect(await screen.findByText("Administrator dashboard")).toBeTruthy();
+    expect(authApi.getMe).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps credentials in the form without automatically repeating a limited login", async () => {
+    const user = userEvent.setup();
+    authApi.login.mockImplementationOnce(async () => {
+      throw {status:429, message:"Please wait", retryAt:Date.now()+1500};
+    });
+    render(<TestApplication />);
+    await user.type(await screen.findByLabelText("Email address"), administrator.email);
+    await user.type(screen.getByLabelText("Password"), "AdminPassword9");
+    await user.click(screen.getByRole("button", {name:"Sign in"}));
+    expect((await screen.findByRole("button", {name:/Try again in/})).disabled).toBe(true);
+    await screen.findByRole("button", {name:"Sign in"}, {timeout:4000});
+    expect(authApi.login).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("Email address").value).toBe(administrator.email);
   });
 });

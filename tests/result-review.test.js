@@ -34,7 +34,9 @@ test("result API uses scoped backend endpoints and sends only the reopening reas
     await learnerPortalApi.published("learner", 3);
     assert.equal(requests[0].url, "/results/examinations/exam/classes/class/subjects/subject");
     assert.deepEqual(requests[0].params, { page: 2, limit: 20 });
-    assert.equal(requests[0].headers.Authorization, "Bearer test-token");
+    assert.equal(requests[0].headers.Authorization, undefined);
+    assert.equal(requests[0].withCredentials, true);
+    assert.equal(requests[0].headers["X-EMS-Client"], "browser");
     assert.equal(requests[1].url, "/results/examinations/exam/classes/class/records/result/reopen");
     assert.deepEqual(JSON.parse(requests[1].data), { reason: "Correct paper" });
     assert.deepEqual(JSON.parse(requests[2].data), {});
@@ -109,19 +111,19 @@ test("wrong credentials retain the session, while an expired session is cleared"
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true, value: { getItem: () => "test-token", removeItem: (key) => removed.push(key) },
   });
-  const location = { pathname: "/dashboard", href: "" };
-  Object.defineProperty(globalThis, "window", { configurable: true, value: { location } });
+  const events = [];
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { dispatchEvent: e => events.push(e.type) } });
   client.defaults.adapter = async (config) => {
-    throw { config, response: { status: 401, data: { error: "Not authorized" } } };
+    throw { config, response: { status: 401, data: { error: config.url === "/auth/change-password" ? "Current password is incorrect" : "Not authorized" } } };
   };
   try {
     await assert.rejects(client.post("/auth/login", {}), { status: 401, message: "Not authorized" });
-    await assert.rejects(client.post("/auth/change-password", {}), { status: 401, message: "Not authorized" });
+    await assert.rejects(client.post("/auth/change-password", {}), { status: 401, message: "Current password is incorrect" });
     assert.deepEqual(removed, []);
-    assert.equal(location.href, "");
+    assert.deepEqual(events, []);
     await assert.rejects(client.get("/identity/learners/me"), { status: 401, message: "Not authorized" });
-    assert.deepEqual(removed, ["token", "user"]);
-    assert.equal(location.href, "/login");
+    assert.deepEqual(removed, ["ems.session", "token", "user"]);
+    assert.deepEqual(events, ["session-ended"]);
   } finally {
     client.defaults.adapter = originalAdapter;
     if (originalStorage) Object.defineProperty(globalThis, "localStorage", originalStorage);

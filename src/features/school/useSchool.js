@@ -29,19 +29,3 @@ export function useSave() {
     },
   });
 }
-
-export function usePlacement(plan) {
-  const term = useSchool("@term", plan?.term_id, !!plan);
-  const classes = useSchool("@classes", null, !!plan);
-  const error = term.error || classes.error;
-  const items =
-    plan &&
-    term.data &&
-    classes.data?.filter(
-      (c) =>
-        c.is_active &&
-        c.grade_level_id === plan.grade_level_id &&
-        c.academic_year_id === term.data.academic_year_id,
-    );
-  return { items, error, ready: !error && !!items?.length };
-}

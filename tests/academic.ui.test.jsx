@@ -301,3 +301,28 @@ it("uses canonical dashboards for all assigned roles and does not render legacy 
   expect(screen.getByText("Canonical teacher overview")).toBeTruthy();
   expect(screen.queryByText(/teacher workspace is not available/i)).toBeNull();
 });
+
+it("shows available places only for classes with a known capacity and supports clearing search", async () => {
+  const user = userEvent.setup();
+  academicApi.classes.mockResolvedValue(page([
+    { id: "a", name: "Grade 3", is_active: true, active_learner_count: 21, capacity: 30 },
+    { id: "b", name: "Grade 4", is_active: true, active_learner_count: 18, capacity: null },
+  ]));
+  mount(<AcademicAdmin />);
+  await user.click(screen.getByRole("button", { name: "Classes" }));
+  await screen.findByText("9 places left");
+  expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+  await user.type(screen.getByLabelText("Search classes"), "3");
+  await user.click(await screen.findByRole("button", { name: "Reset filters" }));
+  expect(screen.getByLabelText("Search classes").value).toBe("");
+  await waitFor(() => expect(academicApi.classes).toHaveBeenLastCalledWith(expect.objectContaining({search:"",page:1})));
+});
+
+it("opens grade management with the requested division selected", async () => {
+  academicApi.divisions.mockResolvedValue(page([]));
+  mount(<AcademicAdmin section="grades" division={uuid} />);
+  await screen.findByText("Grade 1");
+  expect(screen.getByLabelText("Select division").value).toBe(uuid);
+  await screen.findByRole("option", { name: "Primary · PRI" });
+  expect(academicApi.grades).toHaveBeenCalledWith(uuid, expect.any(Object));
+});

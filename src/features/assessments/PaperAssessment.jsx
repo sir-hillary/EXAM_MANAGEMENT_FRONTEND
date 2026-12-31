@@ -1,3 +1,5 @@
+import RosterFinder from "./RosterFinder";
+import "../examinations/examWorkspace.css";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clock3, Save, Send } from "lucide-react";
@@ -325,11 +327,11 @@ export default function PaperAssessment() {
   const handleMarksEnter = (event, index) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
-    markInputs.current[index + 1]?.focus();
+    markInputs.current.slice(index + 1).find(input => input && !input.disabled)?.focus();
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-5 pb-28">
+    <div className="exam-workspace mx-auto w-full max-w-7xl space-y-5 pb-48 sm:pb-28">
       <PageHeader
         title="Paper assessment"
         description="Enter awarded marks and assessment outcomes for the official examination roster."
@@ -358,7 +360,7 @@ export default function PaperAssessment() {
         ) : null}
       </section>
 
-      <section aria-label="Submission progress" className="grid gap-3 sm:grid-cols-3">
+      <section aria-label="Submission progress" className="exam-summary">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-medium text-slate-500">Roster learners</p>
           <p className="mt-1 text-2xl font-bold text-slate-950">{totalRoster}</p>
@@ -373,6 +375,7 @@ export default function PaperAssessment() {
         </div>
       </section>
 
+      {totalRoster > 0 && <progress className="exam-progress" aria-label="Resolved assessments" max={totalRoster} value={resolvedCount} />}
       {status?.is_complete ? (
         <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">The backend reports this paper as complete. Submission is still subject to backend validation.</p>
       ) : null}
@@ -392,12 +395,18 @@ export default function PaperAssessment() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-slate-950">Examination roster</h2>
-            <p className="mt-1 text-sm text-slate-600">Roster membership and admission details come directly from the backend. Use Tab to move through entry fields; Enter on a marks field focuses the next learner.</p>
+            <p className="mt-1 text-sm text-slate-600">Press Enter in a marks field to jump to the next editable mark. Use Tab to move between fields.</p>
             {dirtyCount >= 500 ? <p className="mt-1 text-sm text-amber-800">The backend accepts at most 500 entries per atomic batch. Save the current drafts before editing another learner.</p> : null}
           </div>
           {rosterMeta?.total_pages > 1 ? <p className="text-xs text-slate-500">Page {rosterMeta.page} of {rosterMeta.total_pages}</p> : null}
         </div>
 
+        {roster.length > 0 && <RosterFinder key={page} roster={roster} onJump={(row) => {
+          const input = markInputs.current[roster.indexOf(row)];
+          const target = input && !input.disabled ? input : document.getElementById("entry-" + row.learner_id);
+          target?.focus();
+          target?.scrollIntoView?.({ block: "center" });
+        }} />}
         {roster.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center">
             <h3 className="font-semibold text-slate-900">No learners on this examination roster</h3>
@@ -411,7 +420,9 @@ export default function PaperAssessment() {
           const batchLimitReached = dirtyCount >= 500 && !isDirty;
           const outcome = draft.assessment_outcome;
           return (
-            <article key={row.learner_id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <article key={row.learner_id} id={"entry-" + row.learner_id} tabIndex={-1}
+              data-entry={pending ? "locked" : isDirty ? "draft" : row.assessment_outcome ? "saved" : "empty"}
+              className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
               <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
                 <div className="flex min-w-0 items-start gap-3 xl:w-64 xl:shrink-0">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-800">{(rosterMeta?.page - 1) * PAGE_SIZE + index + 1}</span>
@@ -467,6 +478,11 @@ export default function PaperAssessment() {
                         className={`mt-1.5 min-h-11 w-full rounded-lg border px-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 disabled:bg-slate-100 ${errors.marks_obtained ? "border-red-400" : "border-slate-300"}`}
                       />
                       <span className="mt-1 block text-xs text-slate-500">{outcome === "ABSENT" ? "ABSENT is always stored as zero earned marks." : `Maximum ${maximumMarks} marks.`}</span>
+                      {outcome === "ASSESSED" && draft.marks_obtained !== "" && !errors.marks_obtained && (
+                        <span className="block text-xs font-semibold text-teal-800">
+                          Paper percentage preview {Number((100 * Number(draft.marks_obtained) / maximumMarks).toFixed(2))}%
+                        </span>
+                      )}
                       {errors.marks_obtained ? <span className="mt-1 block text-xs text-red-700">{errors.marks_obtained}</span> : null}
                     </label>
                   )}
@@ -519,7 +535,7 @@ export default function PaperAssessment() {
       ) : null}
 
       {canEdit ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur sm:px-6">
+        <div className="fixed inset-x-0 bottom-[var(--tab-height,0px)] z-20 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur sm:px-6">
           <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-700" aria-live="polite">
               {dirtyCount > 0 ? `${dirtyCount} unsaved learner change${dirtyCount === 1 ? "" : "s"}` : "All current changes are saved."}

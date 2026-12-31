@@ -24,6 +24,10 @@ export function Consents() {
       <Load query={notice}>
         {(n) => (
           <>
+            <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">
+              Consent belongs to this login. After a login replacement, review each purpose and give fresh consent.
+              A new grant does not reopen records protected by earlier consent.
+            </p>
             <p>{n.withdrawal}</p>
             <Field
               label="Child or application"
@@ -47,25 +51,36 @@ export function Consents() {
             {target &&
               grants.isSuccess &&
               Object.entries(n.purposes).map(([purpose, text]) => {
-                const grant = grants.data.find(
-                  (g) =>
-                    (g.relationship_id === selected || g.admission_id === selected) &&
-                    g.purpose === purpose &&
-                    !g.withdrawn_at,
+                const history = grants.data.filter((g) =>
+                  (target.scope === "relationships" ? g.relationship_id : g.admission_id) === selected &&
+                  g.purpose === purpose,
                 );
+                const grant = history.find((g) => !g.withdrawn_at);
+                const ended = history.filter((g) => g.withdrawn_at);
                 return (
-                  <div className="border-t pt-3 space-y-2" key={selected + purpose + (grant?.id || "")}>
+                  <div className="rounded-xl border border-slate-200 p-3 space-y-2" key={[selected, purpose, n.notice_version, grant?.id, ended[0]?.id].join("-")}>
                     <strong>
                       {purpose} · Notice {n.notice_version}
                     </strong>
+                    <p className={grant ? "text-teal-800" : "text-slate-600"}>
+                      {grant ? "Active consent" : ended.length ? "Consent ended" : "No consent given"}
+                    </p>
                     <p>{text}</p>
+                    {ended.length > 0 && (
+                      <details className="text-sm text-slate-600">
+                        <summary className="cursor-pointer py-2">Previous grants ({ended.length})</summary>
+                        {ended.map((g) => (
+                          <p key={g.id}>Notice {g.notice_version} · Granted {g.granted_at.slice(0, 10)} · Ended {g.withdrawn_at.slice(0, 10)}</p>
+                        ))}
+                      </details>
+                    )}
                     {grant ? (
                       <SaveForm
                         label="Withdraw consent"
-                        confirm={"Withdraw " + purpose + " consent?"}
+                        confirm={`Withdraw ${purpose} consent for ${target.first_name} ${target.last_name}?`}
                         submit={() => school("guardian/consents/" + grant.id + "/withdraw", {})}
                       >
-                        <p>Granted {grant.granted_at.slice(0, 10)}</p>
+                        <p>Granted {grant.granted_at.slice(0, 10)} · Notice {grant.notice_version}</p>
                       </SaveForm>
                     ) : (
                       <SaveForm

@@ -54,7 +54,9 @@ test("teaching API uses the authenticated canonical routes and request contracts
       ["post", "/teaching/offerings/offering-id/assignments/assignment-id/end"],
       ["post", "/teaching/offerings/offering-id/assignments/assignment-id/replace"],
     ]);
-    assert.equal(requests[0].headers.Authorization, "Bearer test-token");
+    assert.equal(requests[0].headers.Authorization, undefined);
+    assert.equal(requests[0].withCredentials, true);
+    assert.equal(requests[0].headers["X-EMS-Client"], "browser");
     assert.deepEqual(requests[0].params, { page: 2, limit: 20, search: "Ada", is_active: "true" });
     assert.deepEqual(JSON.parse(requests[18].data), { ends_on: "2026-06-30", reason: "Change" });
     assert.deepEqual(JSON.parse(requests[19].data), { teacher_id: "teacher-id", effective_on: "2026-07-01", reason: "Change" });

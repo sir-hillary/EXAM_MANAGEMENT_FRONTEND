@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -9,6 +9,9 @@ import AppShell from "../src/components/layout/AppShell.jsx";
 import { communicationsApi } from "../src/api";
 import { useAuth } from "../src/context/AuthContext";
 
+vi.mock("../src/api/configuration.api", () => ({
+  configurationApi: { read: vi.fn().mockResolvedValue({ revision: "0", sections: {} }) },
+}));
 vi.mock("../src/context/AuthContext", () => ({ useAuth: vi.fn() }));
 vi.mock("../src/api", () => ({
   communicationsApi: { unreadCount: vi.fn() },
@@ -139,6 +142,7 @@ describe("sidebar role-aware navigation", () => {
     renderSidebar();
     expect(await screen.findByRole("link", { name: /linked learner results/i })).toBeTruthy();
     expect(screen.getByRole("link", { name: /attendance/i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /family home/i })).toBeTruthy();
     expect(screen.getByText("Family Workspace")).toBeTruthy();
     expect(screen.queryByRole("link", { name: /dashboard/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /^my results$/i })).toBeNull();
@@ -236,7 +240,7 @@ describe("mobile drawer", () => {
     expect(main).toBeTruthy();
     expect(isInert(main)).toBe(false);
 
-    await user.click(screen.getByRole("button", { name: "Open sidebar" }));
+    await user.click(screen.getByRole("button", { name: "More" }));
     await waitFor(() => expect(isInert(main)).toBe(true));
     expect(document.body.style.overflow).toBe("hidden");
 
@@ -246,7 +250,7 @@ describe("mobile drawer", () => {
     await waitFor(() => expect(document.body.style.overflow).toBe(""));
   });
 
-  it("does not inert main on desktop even if open state is set", async () => {
+  it("keeps desktop content interactive during sidebar collapse and expansion", async () => {
     installMatchMedia(false);
     renderShell(
       <Routes>
@@ -255,7 +259,12 @@ describe("mobile drawer", () => {
         </Route>
       </Routes>,
     );
-    await userEvent.setup().click(screen.getByRole("button", { name: "Open sidebar" }));
+    expect(screen.queryByRole("navigation", { name: "Quick navigation" })).toBeNull();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    expect(localStorage.getItem("school.sidebar.collapsed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(localStorage.getItem("school.sidebar.collapsed")).toBe("false");
     const main = document.querySelector("main");
     await waitFor(() => expect(document.body.style.overflow).toBe(""));
     expect(isInert(main)).toBe(false);
@@ -296,11 +305,19 @@ describe("navbar account menu", () => {
     await waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
   });
 
-  it("exposes the sidebar toggle state on mobile", async () => {
-    renderShell(<Navbar onMenuClick={() => undefined} sidebarOpen={false} />);
-    const toggle = screen.getByRole("button", { name: "Open sidebar" });
+  it("keeps mobile navigation in the bottom bar without a hamburger", async () => {
+    installMatchMedia(true);
+    renderShell(<AppShell />);
+    expect(screen.queryByRole("button", { name: "Open sidebar" })).toBeNull();
+    const toggle = screen.getByRole("button", { name: "More" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.getAttribute("aria-controls")).toBe("app-sidebar");
+    const user = userEvent.setup();
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("dialog").id).toBe("app-sidebar");
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(toggle);
   });
 
   it.each([
@@ -348,5 +365,57 @@ describe("navbar notification bell", () => {
     const bellAndBadge = await screen.findAllByRole("link", { name: /notifications \(3 unread\)/i });
     expect(bellAndBadge.length).toBeGreaterThanOrEqual(2);
     await waitFor(() => expect(communicationsApi.unreadCount).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe("school app navigation", () => {
+  it.each([
+    ["admin", ["/dashboard", "/students", "/finance", "/attendance"]],
+    ["teacher", ["/dashboard", "/attendance", "/scheduling", "/assessments"]],
+    ["learner", ["/my-results", "/attendance", "/communications"]],
+    ["parent", ["/family", "/my-results", "/attendance", "/communications"]],
+  ])("uses authorized quick links for %s", async (role, expected) => {
+    installMatchMedia(true);
+    useAuth.mockReturnValue({ user: {email:"test@example.org"}, role, roles:[role], logout:vi.fn() });
+    renderShell(<AppShell />, expected[0]);
+    const bar = within(screen.getByRole("navigation", { name: "Quick navigation" }));
+    const links = bar.getAllByRole("link");
+    expect(links.map(link => link.getAttribute("href"))).toEqual(expected);
+    expect(links[0].getAttribute("aria-current")).toBe("page");
+    await userEvent.setup().click(links[1]);
+    expect(links[1].getAttribute("aria-current")).toBe("page");
+  });
+
+  it("finds finance by task and clears the search when reopening More", async () => {
+    installMatchMedia(true);
+    useAuth.mockReturnValue({ user: adminUser, role: "admin", roles: ["admin"], logout: vi.fn() });
+    const user = userEvent.setup();
+    renderShell(<AppShell />);
+    const more = screen.getByRole("button", { name: "More" });
+    await user.click(more);
+    const sheet = within(screen.getByRole("dialog"));
+    await user.type(sheet.getByRole("searchbox"), "payments");
+    expect(sheet.getByRole("link", { name: "Finance" }).getAttribute("href")).toBe("/finance");
+    await user.keyboard("{Escape}");
+    await user.click(more);
+    expect(screen.getByRole("searchbox").value).toBe("");
+  });
+
+  it("filters authorized tools and dismisses the sheet after navigation", async () => {
+    installMatchMedia(true);
+    useAuth.mockReturnValue({ user: teacherUser, role: "teacher", roles: ["teacher", "learner"], logout: vi.fn() });
+    const user = userEvent.setup();
+    renderShell(<AppShell />);
+    await user.click(screen.getByRole("button", {name:"More"}));
+    const sheet = within(screen.getByRole("dialog"));
+    expect(sheet.getAllByRole("link",{name:"Attendance"})).toHaveLength(1);
+    const search = sheet.getByRole("searchbox");
+    await user.type(search,"finance");
+    expect(sheet.getByText("No matching tools.")).toBeTruthy();
+    await user.clear(search);
+    await user.type(search,"results");
+    await user.click(sheet.getByRole("link",{name:"My results"}));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(isInert(document.querySelector("main"))).toBe(false);
   });
 });

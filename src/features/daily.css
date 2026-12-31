@@ -1,0 +1,140 @@
+.daily-home {
+  color: #123252;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.daily-home > header {
+  border-left: 4px solid #0d9488;
+  padding-left: 1rem;
+}
+.daily-home > header h1 {
+  font-size: clamp(1.45rem, 3vw, 1.9rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: #102b48;
+}
+.daily-kicker {
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #0f766e;
+  letter-spacing: 0.12em;
+  font-size: 0.74rem;
+}
+.daily-home section.bg-white {
+  border: 1px solid #dce5ee;
+  border-radius: 1.15rem;
+  box-shadow: 0 3px 12px #12345a08;
+}
+.daily-home .management-grid {
+  margin-block: 1rem;
+}
+.daily-home .management-card footer > div {
+  flex-wrap: wrap;
+}
+.daily-home label {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.daily-home .input-field {
+  max-width: 100%;
+}
+.daily-pill {
+  background: #d9f5ef;
+  color: #125849;
+  border-radius: 2rem;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.daily-message {
+  border-left: 4px solid transparent;
+  padding: 0.4rem;
+}
+.daily-message[data-unread="true"] {
+  background: #f0f8ff;
+  border-left-color: #147d80;
+}
+.daily-summary {
+  margin: 0.85rem;
+  background: #102f50;
+  color: #f0f9ff;
+  border-radius: 1rem;
+  padding: 1rem;
+  font-size: 0.85rem;
+}
+.daily-summary progress {
+  width: 100%;
+  height: 0.55rem;
+  accent-color: #2dd4bf;
+  margin: 0.65rem 0;
+  display: block;
+}
+.daily-summary dd {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.daily-summary dt {
+  color: #cfdfef;
+  font-size: 0.75rem;
+}
+.attendance-home tr[data-state="PRESENT"] select {
+  background: #e2f7f1;
+  color: #125849;
+}
+.attendance-home tr[data-state="ABSENT"] select {
+  background: #fff1f2;
+  color: #9f1239;
+}
+.attendance-home tr[data-state="LATE"] select {
+  background: #fef3c7;
+  color: #854d0e;
+}
+.attendance-home tr[data-state="EXCUSED"] select {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+@media (max-width: 48rem) {
+  .daily-home :is(button, select, input:not([type="checkbox"])) {
+    min-height: 44px;
+  }
+  .daily-home :is(select, input, textarea) {
+    font-size: 1rem;
+    min-width: 0;
+  }
+  .attendance-home :is(table, tbody) {
+    display: block;
+    min-width: 0;
+  }
+  .attendance-home thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .attendance-home tbody tr:not([hidden]) {
+    display: block;
+    margin: 0.75rem 0.3rem;
+    padding: 0.65rem;
+    border: 1px solid #dce5ee;
+    border-radius: 1rem;
+  }
+  .attendance-home tbody td {
+    display: grid;
+    grid-template-columns: 30% minmax(0, 1fr);
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.4rem;
+    white-space: normal;
+  }
+  .attendance-home td::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    color: #475569;
+  }
+  .attendance-home td:first-child {
+    background: #eef5fc;
+    border-radius: 0.6rem;
+    font-weight: 600;
+  }
+}

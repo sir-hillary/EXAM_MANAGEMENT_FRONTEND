@@ -842,6 +842,29 @@ describe("interactive timetable builder", () => {
     fireEvent.dragEnd(from, { dataTransfer });
   }
 
+  it("keeps edits across focused days and requires preview after redo", async () => {
+    const { click, dialog, button } = await open();
+    const search = dialog.getByLabelText("Search palette");
+    fireEvent.change(search, { target: { value: "biology" } });
+    expect(dialog.queryByRole("button", { name: /paint mathematics/i })).toBeNull();
+    fireEvent.change(search, { target: { value: "tess" } });
+    expect(button(/paint mathematics/i)).toBeTruthy();
+    await click(/^Mon 1$/);
+    expect(dialog.queryByRole("button", {name: /tuesday period 2/i})).toBeNull();
+    await click("Erase");
+    await click(/monday period 1/i);
+    await click("All days");
+    expect(button(/tuesday period 2/i)).toBeTruthy();
+    await click("Preview changes");
+    await dialog.findByText(/no conflicts found/i);
+    await click("Undo");
+    expect(button(/monday period 1, mathematics/i)).toBeTruthy();
+    await click("Redo");
+    expect(button(/monday period 1, empty/i)).toBeTruthy();
+    expect(button("Save batch").disabled).toBe(true);
+    expect(schedulingApi.batchTimetableEntries).not.toHaveBeenCalled();
+  });
+
   it("expands and restores the builder without losing or saving draft edits", async () => {
     const { click, dialog } = await open();
     await click("Erase");
@@ -1073,5 +1096,38 @@ describe("weekly coverage and revision-aware lifecycle", () => {
     renderScheduling();
     expect(await screen.findByText(/verify migration 020/i)).toBeTruthy();
     expect(schedulingApi.timetableCoverage).not.toHaveBeenCalled();
+  });
+});
+
+describe("school calendar", () => {
+  it("opens local exam details and limits recurring lessons to their effective window", async () => {
+    schedulingApi.sessions.mockResolvedValue(pageOf([{ ...sessionRow,
+      starts_at: new Date(2026, 9, 5, 9).toISOString(), ends_at: new Date(2026, 9, 5, 11).toISOString(),
+    }]));
+    schedulingApi.timetable.mockResolvedValue({...timetableDetail, effective_to: "2026-10-05"});
+    const user = userEvent.setup();
+    renderScheduling("/scheduling?tab=calendar");
+    const date = screen.getByLabelText("Go to date");
+    fireEvent.change(date, { target: { value: "2026-10-05" } });
+    await screen.findByRole("option", { name: /Grade 1A/ });
+    await user.selectOptions(screen.getByLabelText("Weekly timetable overlay"), "tt-1");
+    await screen.findByText(/Mathematics/);
+    await user.click(await screen.findByRole("button", { name: /view session/i }));
+    const dialog = await screen.findByRole("dialog", { name: "Examination session" });
+    await user.click(within(dialog).getByRole("button", { name: /close/i }));
+    fireEvent.change(date, { target: { value: "2026-10-12" } });
+    expect(screen.queryByText(/Mathematics/)).toBeNull();
+    screen.getByText("Outside the timetable dates.");
+    await user.click(screen.getByRole("button", {name:"Next month"}));
+    expect(date.value).toBe("2026-11-01");
+  });
+
+  it("keeps teacher calendar reads scoped to scheduling APIs and warns about incomplete months", async () => {
+    useAuth.mockReturnValue({ role:"teacher", roles:["teacher"], user:teacherUser });
+    schedulingApi.sessions.mockResolvedValue(pageOf([],1100,1,11));
+    renderScheduling("/scheduling?tab=calendar");
+    await screen.findByText(/only the first .* sessions are shown/i);
+    expect(examinationsApi.list).not.toHaveBeenCalled();
+    expect(schedulingApi.timetablePalette).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import { accessRevision, sessionMarker, browserHeaders, isCurrent, endSession } from "../../api/session";
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -178,11 +179,14 @@ export default function BulkReportCardDownload() {
     let isFirst = true;
 
     try {
+      const marker = sessionMarker();
+      const revision = accessRevision();
+      const stillAuthorized = () => isCurrent(marker) && revision === accessRevision();
       for (let i = 0; i < meta.student_ids.length; i++) {
         const studentId = meta.student_ids[i];
         setProgress({ current: i + 1, total: meta.student_ids.length });
 
-        const token = localStorage.getItem("token");
+        if (!marker || !stillAuthorized()) return;
         const apiBase = import.meta.env.VITE_API_URL;
         
         let queryParams = `term_number=${termNumber}&academic_year=${encodeURIComponent(academicYear)}`;
@@ -192,15 +196,18 @@ export default function BulkReportCardDownload() {
 
         const res = await fetch(
           `${apiBase}/students/${studentId}/report-card?${queryParams}`,
-          { headers: { Authorization: `Bearer ${token}` } },
+          { credentials: "include", headers: browserHeaders(), redirect: "error" },
         );
 
+        if (!stillAuthorized()) return;
+        if (res.status === 401) return endSession();
         if (!res.ok) {
           console.warn(`Skipping student ${studentId} — ${res.status}`);
           continue;
         }
 
         const { data: reportData } = await res.json();
+        if (!stillAuthorized()) return;
 
         await new Promise((resolve) => {
           paintResolveRef.current = resolve;
@@ -268,7 +275,7 @@ export default function BulkReportCardDownload() {
         "ReportCards.pdf",
       ].join("_");
 
-      pdf.save(filename);
+      if (stillAuthorized()) pdf.save(filename);
       toast.success(`Downloaded ${meta.student_ids.length} report cards`);
       setIsDone(true);
     } catch (err) {

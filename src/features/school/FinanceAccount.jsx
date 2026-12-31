@@ -1,3 +1,5 @@
+import OpeningLedger from "./OpeningLedger";
+import FeeBreakdown from "./FeeBreakdown";
 import MpesaPrompt from "./MpesaPrompt";
 import { useState } from "react";
 import { RecordPicker } from "../academic/AcademicCommon";
@@ -74,7 +76,7 @@ function InvoiceAwards({ invoice: i, awards }) {
     </article>
   );
 }
-function StudentLedger({ id }) {
+function StudentLedger({ id, onTrack }) {
   const profile = useSchool("students/" + id);
   const plans = useSchool("@plans");
   const statement = useSchool("finance/students/" + id + "/statement");
@@ -89,6 +91,8 @@ function StudentLedger({ id }) {
             <Load query={statement}>
               {(s) => (
                 <>
+                  {s.totals && <FeeBreakdown totals={s.totals} />}
+                  <OpeningLedger id={id} student={student} statement={s} />
                   <p>Download the statement or a receipt and open the HTML file to print or save as PDF.</p>
                   <details>
                     <summary className="cursor-pointer font-semibold">
@@ -115,7 +119,7 @@ function StudentLedger({ id }) {
             </Load>
           </Panel>
           <Panel title="Invoices and payments">
-            <Fees student={student} plans={plans.data || []} prompt={MpesaPrompt} />
+            <Fees student={student} plans={plans.data || []} prompt={MpesaPrompt} onTrack={onTrack} />
             {plans.error && <p role="alert">Could not load fee plans. {plans.error.message}</p>}
           </Panel>
         </>
@@ -123,7 +127,7 @@ function StudentLedger({ id }) {
     </Load>
   );
 }
-export default function Account({ id, choose }) {
+export default function Account({ id, choose, onTrack }) {
   return (
     <>
       <Panel title="Find a student">
@@ -134,7 +138,7 @@ export default function Account({ id, choose }) {
           onChange={choose}
         />
       </Panel>
-      {id && <StudentLedger key={id} id={id} />}
+      {id && <StudentLedger key={id} id={id} onTrack={onTrack} />}
     </>
   );
 }

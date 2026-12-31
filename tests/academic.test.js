@@ -30,7 +30,9 @@ test("academic API sends canonical routes, verbs, parameters and bodies", async 
       ["get", "/identity/learners/learner"], ["post", "/identity/learners/learner/account/deactivate"],
     ]);
     assert.deepEqual(requests[0].params, { page: 2, limit: 20, status: "ACTIVE" });
-    assert.equal(requests[0].headers.Authorization, "Bearer test-token");
+    assert.equal(requests[0].headers.Authorization, undefined);
+    assert.equal(requests[0].withCredentials, true);
+    assert.equal(requests[0].headers["X-EMS-Client"], "browser");
     assert.deepEqual(JSON.parse(requests[5].data), { operation: "COMPLETION", effective_on: "2026-12-01", reason: "Completed" });
     assert.deepEqual(JSON.parse(requests[7].data), { reason: "Audit reason" });
   } finally {

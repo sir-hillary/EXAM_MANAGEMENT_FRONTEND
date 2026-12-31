@@ -1,0 +1,87 @@
+.accounting {
+  font-size: 0.9rem;
+}
+.accounting .settings-box {
+  padding: 1rem;
+}
+.accounting summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #115e59;
+  line-height: 2.75rem;
+}
+.accounting [aria-pressed="true"] {
+  background: #12345a;
+  color: white;
+}
+.accounting [role="tablist"] {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-width: 0;
+}
+.accounting [role="tab"] {
+  padding: 0.4rem;
+  white-space: normal;
+}
+.account-fields {
+  display: grid;
+  min-width: 0;
+  gap: 0.9rem;
+  font-size: 0.9rem;
+}
+.account-fields :is(input, textarea, select) {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.65rem;
+  background: white;
+  min-width: 0;
+  width: 100%;
+  padding: 0.6rem;
+  font-weight: 400;
+  font-size: 1rem;
+}
+.account-fields .check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.account-fields .check input {
+  width: 1.25rem;
+  min-height: 0;
+  height: 1.25rem;
+  accent-color: #115e59;
+}
+.expense-status {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  background: #e7eef5;
+  color: #234363;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  border-radius: 2rem;
+  font-weight: 700;
+}
+.expense-status:is([data-state="ACTIVE"], [data-state="APPROVED"], [data-state="PAID"]) {
+  color: #115e59;
+  background: #ccfbf1;
+}
+.expense-status[data-state="PENDING"] {
+  background: #fef3c7;
+  color: #854d0e;
+}
+.expense-status:is([data-state="REJECTED"], [data-state="REVERSED"]) {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+@media (max-width: 64rem) {
+  .accounting [role="tablist"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .accounting [role="tab"] {
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 30rem) {
+  .accounting [role="tablist"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -83,6 +83,12 @@ describe("teacher and administrator attendance workflow", () => {
     const status = await screen.findByRole("combobox", { name: /status for ada lovelace/i });
     expect(status.disabled).toBe(true);
     expect(screen.getByText("Submitted registers are locked.")).toBeTruthy();
+    expect(screen.getByText("1 of 1 marked")).toBeTruthy();
+    await user.type(screen.getByLabelText("Find a learner"), "xyz");
+    expect(status.closest("tr").hidden).toBe(true);
+    await user.click(screen.getByText("Show everyone"));
+    expect(status.closest("tr").hidden).toBe(false);
+    expect(status.disabled).toBe(true);
     expect(attendanceApi.getRegister).toHaveBeenCalledWith(registerId);
   });
 });
@@ -131,4 +137,33 @@ it("saves pending edits before submitting a draft register", async () => {
   }));
   expect(attendanceApi.submitRegister).toHaveBeenCalledWith(registerId);
   expect(attendanceApi.submitRegister.mock.invocationCallOrder[0]).toBeGreaterThan(attendanceApi.updateRecords.mock.invocationCallOrder[0]);
+});
+
+it("loads all roster pages for the exact register day even with no saved marks", async () => {
+  const user = userEvent.setup();
+  useAuth.mockReturnValue({ role: "admin", roles: ["admin"] });
+  const draft = { ...register, status: "DRAFT", records: [] };
+  attendanceApi.getRegister.mockResolvedValue({ data: draft });
+  attendanceApi.listClassLearners.mockImplementation(async (_, params) => ({
+    data: [{ learner_id: "row" + params.page, display_name: "Learner " + params.page }],
+    meta: { page: params.page, total_pages: 2 },
+  }));
+  renderAttendance();
+  await user.click(await screen.findByRole("button", {name:"Open"}));
+  expect(await screen.findByLabelText("Status for Learner 2")).toBeTruthy();
+  expect(screen.getByLabelText("Status for Learner 1")).toBeTruthy();
+  expect(attendanceApi.listClassLearners).toHaveBeenNthCalledWith(2, draft.class_id,
+    { attendance_date: "2026-12-15", page: 2, limit: 100 });
+});
+
+it("can select a verified learner beyond the first page", async () => {
+  useAuth.mockReturnValue({ role: "parent", roles: ["parent"] });
+  learnerPortalApi.guardianLearners.mockImplementation(async ({page}) => ({
+    data: [{id: "id"+page, display_name: "Child "+page}], meta:{total_pages:2},
+  }));
+  const user = userEvent.setup();
+  renderAttendance();
+  await screen.findByRole("option", {name:"Child 2"});
+  await user.selectOptions(screen.getByLabelText("Linked learner"), "id2");
+  await waitFor(()=>expect(attendanceApi.learnerRecords).toHaveBeenCalledWith("id2",{page:1,limit:20}));
 });

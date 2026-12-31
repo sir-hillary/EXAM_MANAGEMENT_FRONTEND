@@ -1,13 +1,17 @@
+import { useSchoolName } from "../../schoolConfig";
+import { useCountdown } from "../../hooks/useCountdown";
+import { temporary, waitLabel } from "../../api/retry";
 import { invitationLink, whatsappLink } from "./invitationLinks";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Dialog } from "../academic/AcademicCommon";
 import client from "../../api/client";
 
-const path = "/auth/teacher-invitations";
+const endpoint = staff => staff ? "/auth/staff-invitations" : "/auth/teacher-invitations";
 const local = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 
-export function TeacherInvitations({ teachers, onClose }) {
+export function TeacherInvitations({ teachers, onClose, staff = false, responsibilities }) {
+  const path = endpoint(staff);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [links, setLinks] = useState(null);
@@ -30,8 +34,10 @@ export function TeacherInvitations({ teachers, onClose }) {
   }
   function prepare() {
     return run(async () => {
-      const response = await client.post(path, { teacher_ids: teachers.map((t) => t.id) });
-      setLinks(response.data.data);
+      const response = await client.post(path, staff
+        ? {staff_id: teachers[0].id, responsibilities}
+        : { teacher_ids: teachers.map((t) => t.id), ...(responsibilities ? {responsibilities} : {}) });
+      setLinks(staff ? [{...response.data.data, staff:true, teacher_id:teachers[0].id}] : response.data.data);
     });
   }
   function revoke(id) {
@@ -42,17 +48,17 @@ export function TeacherInvitations({ teachers, onClose }) {
     });
   }
   return (
-    <Dialog title="Teacher sign-in links" onClose={onClose} busy={busy}>
+    <Dialog title={staff ? "Staff activation" : "Teacher sign-in links"} onClose={onClose} busy={busy}>
       <div className="space-y-4 text-sm text-slate-700">
         <p>
-          New teachers set a password using a one-time link and a separate code. Linked teachers receive the
+          New staff members set a password using a one-time link and a separate code. Linked teachers receive the
           sign-in page. Preparing new links replaces outstanding invitations.
         </p>
         <p className="rounded-lg bg-amber-50 p-3 text-amber-950">
           {local
             ? "Local testing only. Open these links on this computer. For teachers on other devices, use your school’s public HTTPS site. "
             : ""}
-          Share with one verified teacher per private chat. Give the code in person or by a separate verified
+          Share with one verified person per private chat. Give the code in person or by a separate verified
           call. Closing this window hides the codes.
         </p>
         {error && <p role="status">{error}</p>}
@@ -155,17 +161,27 @@ export function TeacherInvitations({ teachers, onClose }) {
   );
 }
 
-export function ActivateTeacher() {
-  const [token] = useState(() => window.location.hash.slice(1));
+export function ActivateTeacher({ staff = false, administrator = false, guardian = false }) {
+  const school = useSchoolName();
+  const confirmPassword = administrator || guardian;
+  const path = guardian ? "/auth/guardian-invitations" : administrator ? "/auth/admin-invitations" : endpoint(staff);
+  const [token, clearToken] = useState(() => staff || confirmPassword ? new URLSearchParams(window.location.hash.slice(1)).get("token") || "" : window.location.hash.slice(1));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [deadline, setDeadline] = useState(0);
+  const wait = useCountdown(deadline);
   const [done, setDone] = useState(false);
   useEffect(() => {
     window.history.replaceState(window.history.state, "", window.location.pathname);
   }, []);
   async function submit(e) {
     e.preventDefault();
-    const { email, code, password } = Object.fromEntries(new FormData(e.currentTarget));
+    if (busy || wait) return;
+    const { email, code, password, confirmation } = Object.fromEntries(new FormData(e.currentTarget));
+    if (confirmPassword && password !== confirmation) {
+      setError("Passwords must match.");
+      return;
+    }
     if (new TextEncoder().encode(password).length > 72) {
       setError("Use at most 72 bytes for your password.");
       return;
@@ -174,9 +190,17 @@ export function ActivateTeacher() {
     setError("");
     try {
       await client.post(path + "/accept", { token, email, code, password });
+      clearToken("");
       setDone(true);
     } catch (err) {
-      setError(err.message);
+      if (err.retryAt) setDeadline(err.retryAt);
+      if (guardian && err.status === 409) {
+        setError("Activation is temporarily busy. Keep this page open and retry with the same link and code.");
+      } else if (guardian && temporary(err) && err.status !== 429) {
+        setError("Activation could not be confirmed. Check your connection. Try signing in with your new password before submitting again.");
+      } else {
+        setError(err.message);
+      }
     } finally {
       setBusy(false);
     }
@@ -184,16 +208,17 @@ export function ActivateTeacher() {
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 p-5">
       <section className="w-full max-w-md space-y-4 rounded-2xl border bg-white p-7 shadow-sm">
-        <h1 className="text-2xl font-bold text-slate-900">Activate teacher account</h1>
+        {confirmPassword && <p className="rounded-xl bg-navy-900 p-4 font-semibold text-white wrap-anywhere">{school}</p>}
+        <h1 className="text-2xl font-bold text-slate-900">Activate {guardian ? "guardian" : administrator ? "administrator" : staff ? "staff" : "teacher"} account</h1>
         {done ? (
-          <p role="status">Account activated. Sign in with your school email and new password.</p>
+          <p role="status">Account activated. Sign in with your {guardian ? "registered" : "school"} email and new password.</p>
         ) : !/^[\w-]{43}$/.test(token) ? (
-          <p>Open the complete invitation link from your school administrator.</p>
+          <p>Open the complete invitation link from {administrator ? "your school operator" : "your school administrator"}.</p>
         ) : (
           <form className="space-y-4" onSubmit={submit}>
-            <p>Enter your profile email and the separate eight-digit code from your administrator.</p>
+            <p>{guardian ? "Use the email on your guardian record and the eight-digit code supplied separately by your school. Links expire after 30 minutes." : administrator ? "Use your invited email and separate eight-digit code within 30 minutes. Ask the operator for a new invitation if it expires." : "Enter your profile email and the separate eight-digit code from your administrator."}</p>
             <label className="block">
-              School email
+              {guardian ? "Guardian email" : "School email"}
               <input required className="input-field" name="email" type="email" autoComplete="email" />
             </label>
             <label className="block">
@@ -222,18 +247,21 @@ export function ActivateTeacher() {
             <p className="text-sm">
               Use at least 12 characters with uppercase and lowercase letters and a number.
             </p>
+            {confirmPassword && <label className="block">Confirm password
+              <input className="input-field" type="password" required name="confirmation" autoComplete="new-password" />
+            </label>}
             {error && (
               <p role="alert" className="text-red-700">
                 {error}
               </p>
             )}
-            <button className="btn-primary" disabled={busy}>
-              Activate account
+            <button className="btn-primary" disabled={busy || wait > 0}>
+              {wait ? "Try again in " + waitLabel(wait) : "Activate account"}
             </button>
           </form>
         )}
-        <Link className="block text-blue-800 underline" to="/login">
-          Go to sign in
+        <Link className="block text-blue-800 underline" to="/login" state={administrator && done ? { from: { pathname: "/settings/setup" } } : undefined}>
+          {administrator && done ? "Sign in to set up your school" : "Go to sign in"}
         </Link>
       </section>
     </main>

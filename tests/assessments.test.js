@@ -51,7 +51,9 @@ test("assessment API uses mounted routes, exact query filters and payloads", asy
       page: 2, limit: 100, examinationId: "exam", classId: "class", status: "REOPENED",
     });
     assert.deepEqual(requests[2].params, { page: 3, limit: 100 });
-    assert.equal(requests[0].headers.Authorization, "Bearer test-token");
+    assert.equal(requests[0].headers.Authorization, undefined);
+    assert.equal(requests[0].withCredentials, true);
+    assert.equal(requests[0].headers["X-EMS-Client"], "browser");
     assert.deepEqual(JSON.parse(requests[3].data), {
       assessment_outcome: "ASSESSED", marks_obtained: 81.5, reason: null,
     });

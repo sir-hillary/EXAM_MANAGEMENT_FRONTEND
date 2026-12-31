@@ -1,3 +1,4 @@
+import ManagementDirectory, { RecordState } from "../academic/ManagementDirectory";
 import { TeacherInvitations } from "./TeacherInvitations";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -14,7 +15,7 @@ import { teachingSchemas } from "./teachingSchemas.js";
 const PAGE_SIZE = 20;
 const pageParams = (page, search) => ({ page, limit: PAGE_SIZE, ...(search ? { search } : {}) });
 const getRows = (result) => result?.data ?? [];
-const statusLabel = (active) => active ? "Active" : "Inactive";
+const statusLabel = (active) => <RecordState value={active ? "Active" : "Inactive"} />;
 const nameOf = (teacher) => `${teacher.first_name} ${teacher.last_name}`;
 const shortId = (id) => id ? id.slice(0, 8) : "—";
 
@@ -252,6 +253,7 @@ function DetailItem({ label, value }) {
 }
 
 function TeacherDirectory() {
+  const layout = useState(true);
   const [selected, setSelected] = useState([]);
   const [inviting, setInviting] = useState(null);
   const [search, setSearch] = useState("");
@@ -267,7 +269,7 @@ function TeacherDirectory() {
   const deactivate = useTeachingMutation(() => teachingApi.deactivateTeacher(deactivateTarget.id), "Teacher profile deactivated.");
   const reactivate = useTeachingMutation(({ id }) => teachingApi.updateTeacher(id, { is_active: true }), "Teacher profile activated.");
   const rows = getRows(query.data);
-  return <section className="space-y-4" aria-labelledby="teacher-directory-heading">
+  return <section className="management-panel space-y-4" aria-labelledby="teacher-directory-heading">
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 id="teacher-directory-heading" className="text-xl font-semibold text-[#0B1F38]">Teacher directory</h2><p className="mt-1 text-sm text-slate-600">Manage staff profiles independently from login accounts.</p></div>
       <button className="btn-primary" onClick={() => setForm({})}><Plus size={16} /> Add teacher</button>
@@ -283,12 +285,14 @@ function TeacherDirectory() {
     {query.isLoading && <p role="status">Loading teacher directory…</p>}
     <ErrorMessage error={query.error} />
     {inviting && <TeacherInvitations teachers={inviting} onClose={() => { setInviting(null); setSelected([]); }} />}
-    {selected.length > 0 && <div className="flex items-center gap-3">
+    {selected.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-xl bg-teal-50 p-3">
       <button className="btn-primary" onClick={() => setInviting(selected)}>Prepare WhatsApp links ({selected.length})</button>
       <button className="btn-secondary" onClick={() => setSelected([])}>Clear selection</button>
     </div>}
     {query.isSuccess && <>
-      <DataTable data={rows} emptyMessage="No teacher profiles match these filters." columns={[
+      <ManagementDirectory layout={layout} meta={query.data.meta} icon={GraduationCap} primary="name"
+        reset={(search || status) && (() => { setSearch(""); setStatus(""); setPage(1); })}
+        data={rows} emptyMessage="No teacher profiles match these filters." columns={[
         { key: "invite", header: "Select", render: (row) => <input type="checkbox" aria-label={`Select ${nameOf(row)} for invitation`}
           checked={selected.some(t => t.id === row.id)}
           disabled={!row.is_active || (selected.length >= 25 && !selected.some(t => t.id === row.id))}
@@ -321,6 +325,7 @@ function TeacherDirectory() {
 }
 
 function SubjectDirectory() {
+  const layout = useState(true);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -333,9 +338,9 @@ function SubjectDirectory() {
   });
   const deactivate = useTeachingMutation(() => teachingApi.deactivateSubject(target.id), "Subject deactivated.");
   const activate = useTeachingMutation(({ id }) => teachingApi.updateSubject(id, { is_active: true }), "Subject activated.");
-  return <section className="space-y-4" aria-labelledby="subject-directory-heading">
+  return <section className="management-panel space-y-4" aria-labelledby="subject-directory-heading">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 id="subject-directory-heading" className="text-xl font-semibold text-[#0B1F38]">Subject catalogue</h2><p className="mt-1 text-sm text-slate-600">Subject codes are normalized to uppercase by the backend.</p></div>
+      <div><h2 id="subject-directory-heading" className="text-xl font-semibold text-[#0B1F38]">Subject catalogue</h2><p className="mt-1 text-sm text-slate-600">Manage school subjects and their codes. Codes are saved in uppercase.</p></div>
       <button className="btn-primary" onClick={() => setForm({})}><Plus size={16} /> Add subject</button>
     </div>
     <div className="grid gap-3 sm:grid-cols-[minmax(14rem,1fr)_12rem]">
@@ -349,7 +354,9 @@ function SubjectDirectory() {
     {query.isLoading && <p role="status">Loading subjects…</p>}
     <ErrorMessage error={query.error} />
     {query.isSuccess && <>
-      <DataTable data={getRows(query.data)} emptyMessage="No subjects match these filters." columns={[
+      <ManagementDirectory layout={layout} meta={query.data.meta} icon={BookOpen} primary="name"
+        reset={(search || status) && (() => { setSearch(""); setStatus(""); setPage(1); })}
+        data={getRows(query.data)} emptyMessage="No subjects match these filters." columns={[
         { key: "code", header: "Code", render: (row) => <span className="font-mono font-semibold">{row.code}</span> },
         { key: "name", header: "Subject" },
         { key: "is_active", header: "Status", render: (row) => statusLabel(row.is_active) },
@@ -514,6 +521,7 @@ function AssignmentActionForm({ offering, assignment, action, onClose }) {
 }
 
 function Offerings() {
+  const layout = useState(true);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [yearId, setYearId] = useState("");
@@ -537,9 +545,9 @@ function Offerings() {
   );
   const deactivate = useTeachingMutation(() => teachingApi.deactivateOffering(action.id), "Offering deactivated.");
   const rows = getRows(query.data);
-  return <section className="space-y-4" aria-labelledby="offerings-heading">
+  return <section className="management-panel space-y-4" aria-labelledby="offerings-heading">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 id="offerings-heading" className="text-xl font-semibold text-[#0B1F38]">Class-subject offerings</h2><p className="mt-1 text-sm text-slate-600">A separate offering exists for each class, subject and academic year combination.</p></div>
+      <div><h2 id="offerings-heading" className="text-xl font-semibold text-[#0B1F38]">Class-subject offerings</h2><p className="mt-1 text-sm text-slate-600">Connect classes to subjects for each academic year and manage teacher assignments.</p></div>
       <button className="btn-primary" onClick={() => setFormOpen(true)}><Plus size={16} /> Create offering</button>
     </div>
     <AcademicSelectors
@@ -552,7 +560,9 @@ function Offerings() {
     {query.isLoading && <p role="status">Loading offerings…</p>}
     <ErrorMessage error={query.error} />
     {query.isSuccess && <>
-      <DataTable data={rows} emptyMessage="No offerings match these filters." columns={[
+      <ManagementDirectory layout={layout} meta={query.data.meta} icon={Link2} primary="class_name"
+        reset={(search || yearId || classId || subjectId) && (() => { setSearch(""); setYearId(""); setClassId(""); setSubjectId(""); setPage(1); })}
+        data={rows} emptyMessage="No offerings match these filters." columns={[
         { key: "class_name", header: "Class" },
         { key: "academic_year_code", header: "Academic year" },
         { key: "subject", header: "Subject", render: (row) => `${row.subject_code} · ${row.subject_name}` },
@@ -644,15 +654,14 @@ export default function TeachingManagement({ initialSection = "teachers" }) {
   const [active, setActive] = useState(initialSection);
   const current = sections.find((section) => section.id === active) ?? sections[0];
   const View = current.view;
-  return <div className="mx-auto max-w-7xl space-y-6">
+  return <div className="management-home mx-auto max-w-7xl space-y-5">
     <header>
       <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-teal-700">School administration</p>
-      <h1 className="text-2xl font-bold tracking-tight text-[#0B1F38]">Teaching &amp; staff management</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1F38]">Teaching &amp; staff management</h1>
       <p className="mt-1 max-w-3xl text-sm text-slate-600">Manage teacher profiles, the subject catalogue, year-specific class-subject offerings and their assignment history.</p>
     </header>
-    <nav aria-label="Teaching management sections" className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
-      {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-current={active === id ? "page" : undefined} onClick={() => setActive(id)}
-        className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold ${active === id ? "bg-[#12345A] text-white" : "bg-white text-slate-700 hover:bg-slate-100"}`}>
+    <nav aria-label="Teaching management sections" className="management-nav">
+      {sections.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-current={active === id ? "page" : undefined} onClick={() => setActive(id)}>
         <Icon size={16} aria-hidden="true" />{label}
       </button>)}
     </nav>

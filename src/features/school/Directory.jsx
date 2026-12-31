@@ -1,27 +1,63 @@
+import EnrollmentHistory from "./EnrollmentHistory";
+import StudentFamily from "./StudentFamily";
+import { academicApi } from "../../api/academic.api";
 import Fees from "./Fees";
 import { useState } from "react";
-import { school, kes } from "../../api/school.api";
-import { Panel, List, Field, Load, Placement, PlanPicker, SaveForm, Check, Picker } from "./Common";
+import { school } from "../../api/school.api";
+import { Panel, Field, Load, SaveForm, Picker } from "./Common";
 import { Clinical, Documents } from "./Privacy";
-import { useSchool, usePlacement } from "./useSchool";
+import { useSchool } from "./useSchool";
 import { Dialog } from "./Common";
 import StatusBadge from "../../components/ui/StatusBadge";
 import Tabs from "../../components/ui/Tabs";
-import { RecordPicker } from "../academic/AcademicCommon";
+import { StudentAvatar } from "../../components/ui/StudentAvatar";
+import { StudentCards } from "./StudentCards";
 
 function Identity({ student: s }) {
   const path = "students/" + s.id;
   return (
     <div className="space-y-5">
+      <details className="rounded-2xl border border-slate-200 p-3">
+        <summary className="cursor-pointer py-2 font-semibold">Correct name or birth date</summary>
+        <SaveForm
+          label="Save personal details"
+          confirm="Apply these corrections to the permanent student profile?"
+          submit={(values) => {
+            const changes = Object.fromEntries(
+              Object.entries(values)
+                .map(([k, v]) => [k, v.trim() || null])
+                .filter(([k, v]) => v !== (s[k] ?? null)),
+            );
+            if (!Object.keys(changes).length) throw Error("Change a name or birth date first.");
+            return academicApi.updateLearner(s.id, changes);
+          }}
+        >
+          <p>Admission number {s.admission_number} stays unchanged across classes and academic years.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="First name" name="first_name" defaultValue={s.first_name} maxLength={100} />
+            <Field label="Last name" name="last_name" defaultValue={s.last_name} maxLength={100} />
+          </div>
+          <Field
+            label="Birth date"
+            type="date"
+            name="date_of_birth"
+            defaultValue={s.date_of_birth || ""}
+            optional
+          />
+        </SaveForm>
+      </details>
       <SaveForm
         label="Update profile"
         submit={(v) => {
           const body = Object.fromEntries(Object.entries(v).filter(([, value]) => value));
           if (v.entry_mark) body.entry_mark = Number(v.entry_mark);
-          if (!Object.keys(body).length) throw Error("Enter a profile value.");
+          for (const key of Object.keys(body)) if (body[key] === s[key]) delete body[key];
+          if (!Object.keys(body).length) throw Error("Change a profile value first.");
           return school(path, body, "patch");
         }}
       >
+        <h3 className="font-semibold text-navy-900">Student details</h3>
+        <p>Residence changes do not recalculate existing invoices.</p>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field
             optional
@@ -50,6 +86,7 @@ function Identity({ student: s }) {
         </div>
       </SaveForm>
       <SaveForm
+        key={[!!s.nemis_upi, !!s.birth_certificate_number, !!s.birth_registration_place].join("-")}
         label="Update identifiers"
         confirm="Save these identifiers? Empty fields will be cleared."
         submit={(v) => {
@@ -67,6 +104,7 @@ function Identity({ student: s }) {
           );
         }}
       >
+        <h3 className="font-semibold text-navy-900">Registration and identity</h3>
         <p>Identifiers require guardian consent. Hidden values may appear blank.</p>
         {Object.entries({
           nemis_upi: "NEMIS / UPI",
@@ -79,119 +117,86 @@ function Identity({ student: s }) {
     </div>
   );
 }
-function Enrollments({ student: s, plans }) {
-  const [chosen, setChosen] = useState("");
-  const plan = plans.find((p) => p.id === chosen);
-  const choice = usePlacement(plan);
-  return (
-    <>
-      {s.enrollments.map((e) => (
-        <div key={e.id} className="rounded-lg bg-slate-50 p-4 space-y-1">
-          <strong>
-            {e.stream} · {e.starts_on} – {e.ends_on || "Open"}
-          </strong>
-          <p>
-            {e.ending_reason} {e.ending_reason_detail}
-          </p>
-          {e.invoice_id && (
-            <>
-              <p>
-                {e.curriculum} · {e.residence} · {e.allocation_ids.length} subjects
-              </p>
-              <p>
-                Invoice {kes(e.amount)} · Admission credit {kes(e.admission_credit)} · Balance{" "}
-                {kes(e.balance ?? (e.amount - e.admission_credit))}
-              </p>
-            </>
-          )}
-        </div>
-      ))}
-      {s.status === "ACTIVE" && !s.enrollments.some((e) => !e.ends_on) && (
-        <SaveForm
-          label="Enroll existing student"
-          disabled={!choice.ready}
-          confirm="Create a placement, full invoice and subject assignments?"
-          submit={(v) =>
-            school("students/" + s.id + "/enrollments", { ...v, class_id: v.class_id || undefined })
-          }
-        >
-          <PlanPicker plans={plans} value={chosen} onChange={(e) => setChosen(e.target.value)} />
-          {plan && <Placement key={chosen} choice={choice} />}
-          <Field
-            label="Residence"
-            name="residence"
-            options={["DAY", "BOARDING"]}
-            defaultValue={s.residence ?? ""}
-          />
-          <Field label="Reason" name="reason" maxLength={500} />
-        </SaveForm>
-      )}
-    </>
-  );
-}
-function Profile({ id, plans, close }) {
+export function Profile({ id, plans, close, initialTab = "Profile" }) {
   const q = useSchool("students/" + id),
-    [tab, set] = useState("Profile");
+    [tab, set] = useState(initialTab);
   return (
     <Dialog title="Student record" width="xl" onClose={close}>
       <Load query={q}>
         {(s) => (
-          <div className="space-y-4 text-sm">
-            <h3 className="font-semibold text-lg">
-              {s.first_name} {s.last_name} <StatusBadge status={s.status} />
-            </h3>
-            <p>
-              {s.admission_number} · Born {s.date_of_birth || "Unknown"}
-            </p>
+          <div className="student-profile space-y-4 text-sm">
+            <div className="rounded-2xl bg-navy-900 p-4 text-white">
+              <div className="flex flex-wrap items-center gap-3">
+                <StudentAvatar student={s} size="md" className="ring-2 ring-white/30" />
+                <div className="min-w-36 flex-1">
+                  <h3 className="text-lg font-semibold text-white">
+                    {s.first_name} {s.last_name}
+                  </h3>
+                  <p className="text-sm text-slate-300">
+                    {s.admission_number} · Born {s.date_of_birth || "Unknown"}
+                  </p>
+                </div>
+                <StatusBadge status={s.status} />
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-white/15 pt-3 sm:grid-cols-4">
+                {Object.entries({
+                  "Latest class": s.enrollments[0]?.stream || "No placement",
+                  Residence: s.residence || "Unspecified",
+                  "Verified guardians": s.guardians.length,
+                  "Visible documents": s.documents.length,
+                }).map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs text-slate-300">{label}</dt>
+                    <dd className="mt-1 font-semibold">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
             <Tabs
-              tabs={["Profile", "Enrollments", "Fees", "Guardians", "Status", "Documents", "Clinical"].map((key) => ({
-                key,
-                label: key,
-              }))}
-              active={tab}
-              onChange={set}
+              tabs={["Profile", "Enrollments", "Fees", "Guardians", "Status", "Documents", "Clinical"].map(
+                (key) => ({
+                  key: "record-" + key,
+                  label: key,
+                }),
+              )}
+              active={"record-" + tab}
+              onChange={(key) => set(key.slice(7))}
               ariaLabel="Student record"
             />
-            <div role="tabpanel" id={"tabpanel-" + tab} aria-labelledby={"tab-" + tab} className="space-y-4">
-              {tab === "Profile" && <Identity student={s} />}
-              {tab === "Enrollments" && <Enrollments student={s} plans={plans} />}
+            <div
+              role="tabpanel"
+              id={"tabpanel-record-" + tab}
+              aria-labelledby={"tab-record-" + tab}
+              className="space-y-4"
+            >
+              {tab === "Profile" && (
+                <Identity
+                  key={[s.first_name, s.last_name, s.date_of_birth, s.gender, s.residence, s.entry_mark].join(
+                    "|",
+                  )}
+                  student={s}
+                />
+              )}
+              {tab === "Enrollments" && <EnrollmentHistory student={s} plans={plans} />}
               {tab === "Fees" && <Fees student={s} plans={plans} />}
-              {tab === "Guardians" &&
-                (!s.guardians.length ? (
-                  <p>No active verified guardians.</p>
-                ) : (
-                  s.guardians.map((g) => (
-                    <SaveForm
-                      key={g.relationship_id}
-                      label="Save guardian roles"
-                      submit={(v) =>
-                        school(
-                          "students/" + id + "/guardians/" + g.relationship_id + "/roles",
-                          {
-                            primary_payer: !!v.primary_payer,
-                            emergency_contact: !!v.emergency_contact,
-                            authorized_pickup: !!v.authorized_pickup,
-                          },
-                          "put",
-                        )
-                      }
-                    >
-                      <strong>
-                        {g.first_name} {g.last_name} · {g.relationship_type}
-                      </strong>
-                      <p>{[g.phone, g.email].filter(Boolean).join(" · ")}</p>
-                      {["primary_payer", "emergency_contact", "authorized_pickup"].map((k) => (
-                        <Check key={k} label={k.replaceAll("_", " ")} name={k} defaultChecked={g[k]} />
-                      ))}
-                    </SaveForm>
-                  ))
-                ))}
+              {tab === "Guardians" && <StudentFamily student={s} />}
               {tab === "Status" && (
                 <>
-                  {s.status_history.map((h, i) => (
-                    <p key={i}>
-                      {h.effective_on} · {h.status} · {h.reason}
+                  <h3 className="font-semibold">Status history</h3>
+                  {!["ACTIVE", "SUSPENDED"].includes(s.status) && (
+                    <p className="rounded-xl bg-slate-50 p-3">
+                      This record is retained for historical reporting. Status changes are unavailable.
                     </p>
+                  )}
+                  {!s.status_history.length && <p>No recorded changes.</p>}
+                  {s.status_history.map((h, i) => (
+                    <article key={i} className="rounded-xl bg-slate-50 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <StatusBadge status={h.status} />
+                        <time>{h.effective_on}</time>
+                      </div>
+                      <p className="mt-2">{h.reason}</p>
+                    </article>
                   ))}
                   {["ACTIVE", "SUSPENDED"].includes(s.status) && (
                     <SaveForm
@@ -200,6 +205,10 @@ function Profile({ id, plans, close }) {
                       confirm="Apply this status? Transfers, graduation and dropout archive the student."
                       submit={(v) => school("students/" + id + "/status", v)}
                     >
+                      <p>
+                        Transferred means leaving the school. For a move between classes, use Enrollments.
+                        Suspension retains the placement.
+                      </p>
                       <Field
                         label="New status"
                         name="status"
@@ -225,35 +234,20 @@ function Profile({ id, plans, close }) {
     </Dialog>
   );
 }
-export function Directory({ plans }) {
+export function Directory({ plans, onAdmit }) {
   const [id, set] = useState("");
   return (
-    <Panel title="Student directory">
-      <RecordPicker kind="learners" label="Student by name or admission number" value={id} onChange={set} />
-      <List
-        path="students"
-        filter="status"
-        values={["ACTIVE", "SUSPENDED", "TRANSFERRED", "GRADUATED", "DROPPED_OUT", "INACTIVE"]}
-      >
-        {(rows) => (
-          <ul className="divide-y divide-slate-100">
-            {rows.map((r) => (
-              <li key={r.id} className="py-3 flex flex-wrap items-center gap-3">
-                <div className="flex-1 min-w-40">
-                  <strong>
-                    {r.first_name} {r.last_name}
-                  </strong>
-                  <p className="text-slate-500">{r.admission_number}</p>
-                </div>
-                <StatusBadge status={r.status} />
-                <button className="btn-secondary" onClick={() => set(r.id)}>
-                  View record
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </List>
+    <Panel
+      title="Student directory"
+      action={
+        onAdmit && (
+          <button className="btn-primary" onClick={onAdmit}>
+            Add student
+          </button>
+        )
+      }
+    >
+      <StudentCards select={set} />
       {id && <Profile key={id} id={id} plans={plans} close={() => set("")} />}
     </Panel>
   );
@@ -287,16 +281,22 @@ export function Teacher() {
           set("");
         }}
       />
+      {!classId && <p className="rounded-xl bg-slate-50 p-4">Select a class to open its current roster.</p>}
       {classId && (
         <Load query={roster} empty="No current students available.">
           {(rows) =>
             rows.map((r) => (
-              <div className="space-y-3 border-b py-3" key={r.id}>
+              <div className="space-y-3 rounded-xl border border-slate-200 p-3" key={r.id}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <strong>
+                  <StudentAvatar student={r} size="sm" />
+                  <strong className="min-w-32 flex-1 break-words">
                     {r.first_name} {r.last_name} · {r.admission_number}
                   </strong>
-                  <button className="btn-secondary" onClick={() => set(r.id === id ? "" : r.id)}>
+                  <button
+                    aria-expanded={r.id === id}
+                    className="btn-secondary"
+                    onClick={() => set(r.id === id ? "" : r.id)}
+                  >
                     {r.id === id ? "Close" : "View critical alert"}
                   </button>
                 </div>

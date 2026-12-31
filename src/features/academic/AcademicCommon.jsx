@@ -21,7 +21,7 @@ const labelFor = (item) => item.admission_number
   : [item.name, item.academic_year_code, item.grade_code, item.code].filter(Boolean).join(" · ");
 
 // Each picker searches the server and pages independently, so large schools are not truncated.
-export function RecordPicker({ label, kind, value, onChange, parentId, disabled = false }) {
+export function RecordPicker({ label, kind, value, onChange, parentId, selectedRecord, disabled = false }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
@@ -34,6 +34,7 @@ export function RecordPicker({ label, kind, value, onChange, parentId, disabled 
     enabled,
   });
   const options = query.data?.data ?? [];
+  const current = selectedRecord?.id === value ? selectedRecord : selected;
   const visibleSelected = options.some((item) => item.id === value);
   return (
     <fieldset className="space-y-1 rounded-md border border-gray-200 p-3" disabled={disabled}>
@@ -51,7 +52,7 @@ export function RecordPicker({ label, kind, value, onChange, parentId, disabled 
             onChange(event.target.value, item || null);
           }}>
             <option value="">Select…</option>
-            {value && !visibleSelected && <option value={value}>{selected?.id === value ? labelFor(selected) : value}</option>}
+            {value && !visibleSelected && <option value={value}>{current?.id === value ? labelFor(current) : value}</option>}
             {options.map((item) => <option key={item.id} value={item.id}>{labelFor(item)}</option>)}
           </select>
         </label>

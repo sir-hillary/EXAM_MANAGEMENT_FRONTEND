@@ -1,0 +1,88 @@
+.student-workspace [role="tablist"] {
+  padding: .25rem;
+  gap: .25rem;
+}
+.student-workspace [role="tab"] {
+  border: 0;
+  min-height: 2.75rem;
+  border-radius: .75rem;
+  color: var(--color-slate-600);
+}
+.student-workspace [role="tab"][aria-selected="true"] {
+  color: var(--color-teal-900);
+  background: var(--color-teal-100);
+}
+.student-workspace :is(.btn-primary, .btn-secondary, .input-field) {
+  min-height: 2.75rem;
+}
+.student-workspace dialog form {
+  border: 1px solid var(--color-slate-200);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.student-workspace :is(fieldset, select) { min-width: 0; }
+.student-workspace dialog { overflow-wrap: anywhere; }
+@media (width < 40rem) {
+  .student-workspace .input-field { font-size: 1rem; }
+  .student-workspace dialog {
+    width: 100%;
+    max-width: none;
+    max-height: 96dvh;
+    margin: auto 0 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+    overscroll-behavior: contain;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .student-workspace dialog > div { padding: 1rem; }
+  .student-workspace dialog form { padding: .75rem; }
+  .student-workspace dialog form .btn-primary { width: 100%; }
+  .student-workspace dialog [role="tablist"] {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    min-width: 0;
+  }
+  .student-workspace dialog [role="tab"] {
+    padding: .25rem;
+    font-size: .78rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+.student-workspace .enrollment-details[hidden] { display: none; }
+.student-workspace .enrollment-details .input-field { max-width: 100%; }
+.student-workspace dialog form fieldset { min-inline-size: 0; }
+@media (width < 40rem) {
+  .student-workspace dialog .enrollment-details .btn-primary {
+    position: sticky;
+    bottom: 0;
+    box-shadow: 0 0 0 .35rem white;
+  }
+  .student-workspace dialog form :is(input, select) { scroll-margin-block: 5rem; }
+}
+
+.student-profile #tabpanel-record-Guardians label:has(input[type="checkbox"]) {
+  align-items: center;
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--color-slate-100);
+}
+.student-profile #tabpanel-record-Guardians input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--color-teal-700);
+}
+.student-profile #tabpanel-record-Guardians label:has(input:disabled) {
+  color: var(--color-slate-500);
+}
+@media (width < 40rem) {
+  .student-workspace .student-profile [role="tablist"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: .125rem;
+  }
+  .student-workspace .student-profile [role="tab"] {
+    overflow-wrap: anywhere;
+    font-size: .75rem;
+    padding-inline: .125rem;
+  }
+}

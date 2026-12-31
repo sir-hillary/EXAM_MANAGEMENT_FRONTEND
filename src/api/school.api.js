@@ -21,6 +21,8 @@ async function pages(load) {
 }
 export function catalog(kind, parent) {
   switch (kind) {
+    case "learnerSearch":
+      return academicApi.learners(parent);
     case "plans":
       return pages(async ({ page, limit }) => ({ data: await school(`plans?page=${page}&limit=${limit}`) }));
     case "term":

@@ -61,7 +61,7 @@ export default function WeeklyCoverage({ coverage, editable = false, proposed = 
       )}
       {subjects.length === 0 ? <p>No applicable subjects.</p> : (
         <div className="max-h-64 overflow-auto rounded-xl border border-slate-200">
-          <table className="w-full text-left text-sm">
+          <table className="coverage-table w-full text-left text-sm">
             <thead className="sticky top-0 bg-slate-50 text-xs text-slate-600">
               <tr>{["Subject", "Lessons", "Minimum", "Remaining", "Status", ...(editable ? ["Actions"] : [])]
                 .map(label => <th scope="col" className="p-2" key={label}>{label}</th>)}</tr>
@@ -73,13 +73,15 @@ export default function WeeklyCoverage({ coverage, editable = false, proposed = 
                   <tr key={row.class_subject_allocation_id} className="border-t border-slate-100">
                     <th scope="row" className="p-2 font-medium">{row.subject_name}
                       <span className="block text-xs text-slate-500">{row.subject_code}{!row.is_active && " · Inactive"}</span>
+                      {row.minimum_lessons > 0 && <progress className="block mt-1 h-2 w-24 accent-teal-600"
+                        aria-label={row.subject_name + " weekly minimum"} max={row.minimum_lessons} value={row.actual_lessons} />}
                     </th>
-                    <td className="p-2">{row.actual_lessons}</td>
-                    <td className="p-2">{row.minimum_lessons ?? "—"}</td>
-                    <td className="p-2">{row.remaining_lessons ?? "—"}</td>
-                    <td className="p-2">{!set ? "Unconfigured" : row.satisfied
+                    <td data-label="Lessons" className="p-2">{row.actual_lessons}</td>
+                    <td data-label="Minimum" className="p-2">{row.minimum_lessons ?? "—"}</td>
+                    <td data-label="Remaining" className="p-2">{row.remaining_lessons ?? "—"}</td>
+                    <td data-label="Status" className="p-2">{!set ? "Unconfigured" : row.satisfied
                       ? <span className="text-teal-800">Met</span> : <strong className="text-amber-800">Shortfall</strong>}</td>
-                    {editable && <td className="p-2">
+                    {editable && <td data-label="Actions" className="p-2">
                       <div className="flex gap-3">
                         {(row.is_active || set) && <button type="button" className="font-medium text-blue-800 underline"
                           aria-label={`${set ? "Edit" : "Set"} minimum for ${row.subject_name}`}

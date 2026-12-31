@@ -1,9 +1,12 @@
+import GuardianReports from "./GuardianReports";
+import "../examinations/examWorkspace.css";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpenCheck } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { learnerPortalApi } from "../../api/learnerPortal.api";
-import DataTable from "../../components/ui/DataTable";
+import ManagementDirectory from "../academic/ManagementDirectory";
+import Score from "./Score";
 
 const GUARDIAN_ROLES = ["parent", "PARENT", "guardian", "GUARDIAN", "PARENT/GUARDIAN"];
 const LEARNER_ROLES = ["learner", "LEARNER"];
@@ -24,6 +27,7 @@ function formatTime(value) {
 }
 
 export default function LearnerResults() {
+  const layout = useState(true);
   const [page, setPage] = useState(1);
   const [linkedLearnerPage, setLinkedLearnerPage] = useState(1);
   const [selectedLearnerId, setSelectedLearnerId] = useState("");
@@ -59,21 +63,22 @@ export default function LearnerResults() {
     { key: "class_id", header: "Class ID", render: (row) => <span className="break-all font-mono text-xs">{row.class_id ?? "—"}</span> },
     { key: "examination_subject_id", header: "Subject ID", render: (row) => row.examination_subject_id ? <span className="break-all font-mono text-xs">{row.examination_subject_id}</span> : "—" },
     { key: "earned_marks", header: "Marks", render: (row) => row.earned_marks == null || row.maximum_marks == null ? "—" : `${row.earned_marks} / ${row.maximum_marks}` },
-    { key: "percentage", header: "Percentage", render: (row) => row.percentage == null ? "—" : `${row.percentage}%` },
+    { key: "percentage", header: "Percentage", render: (row) => <Score value={row.percentage} /> },
     { key: "version_number", header: "Calculation version", render: (row) => row.version_number == null ? "—" : `Version ${row.version_number}` },
     { key: "published_at", header: "Published", render: (row) => formatTime(row.published_at) },
   ];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="exam-workspace mx-auto max-w-6xl space-y-6">
       <header className="flex items-start justify-between gap-4">
         <div>
           <p className="mb-1 text-xs font-semibold uppercase tracking-widest text-teal-700">Learner portal</p>
           <h1 className="text-2xl font-bold tracking-tight text-[#0B1F38]">{isGuardian ? "Linked learner results" : "Your published results"}</h1>
-          <p className="mt-1 text-sm text-slate-600">Only current results published by the school are returned by the backend.</p>
+          <p className="mt-1 text-sm text-slate-600">View the latest results published by your school.</p>
         </div>
         <BookOpenCheck aria-hidden="true" size={28} className="text-blue-700" />
       </header>
+      {assignedRoles.some(value => GUARDIAN_ROLES.includes(value)) && <GuardianReports initial={isGuardian ? learnerId : null} />}
       <section aria-label={isGuardian ? "Guardian profile" : "Your profile"} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <Feedback query={profile} />
         {profile.data?.data && (isGuardian
@@ -139,7 +144,7 @@ export default function LearnerResults() {
         <section aria-label="Published examination results" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-semibold text-slate-900">Examination results</h2>
           <Feedback query={results} />
-          {results.isSuccess && <DataTable data={results.data.data} columns={columns} keyField="result_record_id" emptyMessage="No published results are available." />}
+          {results.isSuccess && <ManagementDirectory layout={layout} primary="record_type" icon={BookOpenCheck} meta={results.data.meta} data={results.data.data} columns={columns} keyField="result_record_id" emptyMessage="No published results are available." />}
           <div className="flex items-center gap-2 text-xs text-slate-600">
             <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
             <span>Page {page} of {Math.max(results.data?.meta?.total_pages ?? 0, 1)}</span>

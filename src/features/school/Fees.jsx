@@ -56,7 +56,7 @@ function NewCharge({ student, plans, path, close }) {
     </SaveForm>
   );
 }
-function Invoice({ item, prompt: Prompt }) {
+function Invoice({ delegated, collect, item, prompt: Prompt, onTrack }) {
   const [action, set] = useState("");
   const close = () => set("");
   const base = "fees/" + item.id + "/payments";
@@ -79,6 +79,7 @@ function Invoice({ item, prompt: Prompt }) {
         {Object.entries({
           Invoice: item.amount,
           "Admission credit": item.admission_credit,
+          ...(item.opening_credit ? { "Opening credit": item.opening_credit } : {}),
           "Net payments": item.payments,
           ...(item.discounts ? { Discounts: item.discounts } : {}),
           ...(item.scholarships ? { Scholarships: item.scholarships } : {}),
@@ -90,13 +91,22 @@ function Invoice({ item, prompt: Prompt }) {
           </div>
         ))}
       </dl>
-      {item.balance > 0 && (
+      {(!delegated || collect) && item.balance > 0 && (
         <button className="btn-secondary" onClick={() => set(action === "pay" ? "" : "pay")}>
           {action === "pay" ? "Cancel payment" : "Record payment"}
         </button>
       )}
-      {Prompt && item.balance >= 100 && <div hidden={!!action}><Prompt invoice={item} /></div>}
-      {action === "pay" && item.balance > 0 && (
+      {Prompt && item.balance >= 100 && (
+        <div hidden={!!action}>
+          <Prompt invoice={item} onTrack={onTrack} />
+        </div>
+      )}
+      {onTrack && !action && (
+        <button className="btn-secondary" onClick={() => onTrack(item)}>
+          Invoice M-Pesa history
+        </button>
+      )}
+      {(!delegated || collect) && action === "pay" && item.balance > 0 && (
         <SaveForm
           label="Save verified payment"
           after={close}
@@ -133,7 +143,7 @@ function Invoice({ item, prompt: Prompt }) {
             <p className="text-red-700">
               Reversed {r.reversed_at.slice(0, 10)} · {r.reversal_reason}
             </p>
-          ) : (
+          ) : delegated ? null : (
             <>
               <button className="btn-secondary" onClick={() => set(action === r.id ? "" : r.id)}>
                 {action === r.id ? "Cancel reversal" : "Reverse receipt"}
@@ -155,7 +165,9 @@ function Invoice({ item, prompt: Prompt }) {
     </article>
   );
 }
-export default function Fees({ student, plans, prompt }) {
+export default function Fees({ delegated, collect, student, plans, prompt, onTrack }) {
+  const [term, setTerm] = useState("");
+  const [due, setDue] = useState(false);
   const path = "students/" + student.id + "/fees";
   const q = useSchool(path);
   const [open, set] = useState(false);
@@ -163,7 +175,7 @@ export default function Fees({ student, plans, prompt }) {
     <div className="space-y-4">
       <div className="flex justify-between gap-3 items-center">
         <h3 className="font-semibold">Student statement</h3>
-        {student.status === "ACTIVE" && (
+        {!delegated && student.status === "ACTIVE" && (
           <button className="btn-primary" onClick={() => set(!open)}>
             {open ? "Cancel invoice" : "New invoice"}
           </button>
@@ -183,12 +195,45 @@ export default function Fees({ student, plans, prompt }) {
                 </div>
               ))}
             </div>
-            {items.map((i) => (
-              <Invoice key={i.id} item={i} prompt={prompt} />
-            ))}
+            {onTrack && (
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  className="input-field sm:max-w-xs"
+                  aria-label="Invoice term"
+                  value={term}
+                  onChange={(e) => setTerm(e.target.value)}
+                >
+                  <option value="">All terms</option>
+                  {[...new Map(items.map((i) => [i.term_id, i]))].map(([key, i]) => (
+                    <option key={key ?? i.id} value={key}>
+                      {i.academic_year} · {i.term_name}
+                    </option>
+                  ))}
+                </select>
+                <label>
+                  <input type="checkbox" checked={due} onChange={(e) => setDue(e.target.checked)} />{" "}
+                  Outstanding only
+                </label>
+                <p className="text-slate-500">
+                  Filters apply to invoice cards only. Totals and downloads cover all terms.
+                </p>
+              </div>
+            )}
+            <InvoiceList delegated={delegated} collect={collect}
+              items={items.filter((i) => (!term || i.term_id === term) && (!due || i.balance > 0))}
+              prompt={prompt}
+              onTrack={onTrack}
+            />
           </>
         )}
       </Load>
     </div>
+  );
+}
+function InvoiceList({ delegated, collect, items, prompt, onTrack }) {
+  return items.length ? (
+    items.map((i) => <Invoice delegated={delegated} collect={collect} key={i.id} item={i} prompt={prompt} onTrack={onTrack} />)
+  ) : (
+    <p>No invoices match these filters.</p>
   );
 }

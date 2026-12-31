@@ -1,3 +1,4 @@
+import { useAuth } from "../../context/AuthContext";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,10 +13,11 @@ const schema = z
     current_password: z.string().min(1, "Current password is required"),
     new_password: z
       .string()
-      .min(8, "At least 8 characters")
+      .min(12, "At least 12 characters")
       .regex(/[A-Z]/, "Must contain an uppercase letter")
       .regex(/[a-z]/, "Must contain a lowercase letter")
-      .regex(/\d/, "Must contain a number"),
+      .regex(/\d/, "Must contain a number")
+      .refine(value => new TextEncoder().encode(value).length <= 72, "Maximum 72 UTF-8 bytes"),
     confirm_password: z.string(),
   })
   .refine((d) => d.new_password === d.confirm_password, {
@@ -41,6 +43,7 @@ const PasswordInput = ({
     </label>
     <div className="relative">
       <input
+        autoComplete={field.name === "current_password" ? "current-password" : "new-password"}
         id={field.name}
         type={show ? "text" : "password"}
         placeholder={placeholder}
@@ -61,6 +64,7 @@ const PasswordInput = ({
 );
 
 export const ChangePasswordModal = ({ isOpen, onClose }) => {
+  const { logout } = useAuth();
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
 
@@ -73,15 +77,22 @@ export const ChangePasswordModal = ({ isOpen, onClose }) => {
     resolver: zodResolver(schema),
   });
 
+  const dismiss = () => {
+    reset();
+    setShowCurrent(false);
+    setShowNew(false);
+    onClose();
+  };
+
   const onSubmit = async (data) => {
     try {
       await authApi.changePassword({
         current_password: data.current_password,
         new_password: data.new_password,
       });
-      toast.success("Password updated successfully");
-      reset();
-      onClose();
+      toast.success("Password updated. Sign in again.");
+      dismiss();
+      logout(true);
     } catch (err) {
       toast.error(err.message || "Failed to update password");
     }
@@ -90,7 +101,7 @@ export const ChangePasswordModal = ({ isOpen, onClose }) => {
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => { if (!isSubmitting) dismiss(); }}
       title="Change password"
       maxWidth="max-w-sm"
     >
@@ -108,16 +119,18 @@ export const ChangePasswordModal = ({ isOpen, onClose }) => {
           show={showNew}
           onToggle={() => setShowNew((s) => !s)}
           label="New password"
-          placeholder="Min 8 chars, uppercase, number"
+          placeholder="Min 12 chars, uppercase, number"
           error={errors.new_password}
         />
         <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">
+          <label htmlFor="confirm_password" className="block text-xs font-medium text-gray-600 mb-1">
             Confirm new password
           </label>
           <input
             type="password"
             className="input-field"
+            id="confirm_password"
+            autoComplete="new-password"
             placeholder="Repeat new password"
             {...register("confirm_password")}
           />
@@ -130,14 +143,15 @@ export const ChangePasswordModal = ({ isOpen, onClose }) => {
 
         {/* Strength hint */}
         <div className="rounded-md bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-blue-700">
-          Password must be 8+ characters with at least one uppercase letter,
-          lowercase letter, and number.
+          Password must be 12+ characters with at least one uppercase letter,
+          lowercase letter, and number. Maximum 72 UTF-8 bytes. Updating signs you out on all devices.
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
           <button
             type="button"
-            onClick={onClose}
+            disabled={isSubmitting}
+            onClick={dismiss}
             className="btn-secondary w-full sm:w-auto justify-center"
           >
             Cancel

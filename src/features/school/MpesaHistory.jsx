@@ -1,3 +1,4 @@
+import { DocumentButton } from "./FinanceCommon";
 import ReportTable from "./ReportTable.jsx";
 import { useState } from "react";
 import { school } from "../../api/school.api";
@@ -13,7 +14,7 @@ function RequestDetails({ id, back }) {
     <Panel
       title="M-Pesa request"
       action={
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button className="btn-secondary" onClick={back}>
             Back to history
           </button>
@@ -29,9 +30,23 @@ function RequestDetails({ id, back }) {
           const ready = r.dispatch_confirmed && r.receipt && r.callback_code === 0;
           return (
             <>
-              <p className="font-semibold text-lg">
-                {money(r.amount)} · {r.status}
-              </p>
+              <div role="status" className="space-y-2 rounded-xl bg-teal-50 p-4 text-teal-950">
+                <p className="font-semibold text-lg">
+                  {money(r.amount)} · {r.status}
+                </p>
+                <p>
+                  {r.status === "POSTED"
+                    ? "Posted to the ledger. Check receipt history for any subsequent reversal."
+                    : r.status === "CLOSED"
+                      ? "Closed without posting. Closing a request does not refund funds."
+                      : ready
+                        ? "Match the receipt and amount against the merchant statement before posting."
+                        : r.status === "REVIEW"
+                          ? "Check the merchant statement before closing or sending another prompt."
+                          : "Waiting for confirmation. Refresh status before retrying or recording a payment."}
+                </p>
+                {r.status === "POSTED" && r.receipt && <DocumentButton reference={r.receipt} />}
+              </div>
               <dl className="grid sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-lg">
                 {Object.entries({
                   Request: r.id,
@@ -133,10 +148,17 @@ function RequestDetails({ id, back }) {
     </Panel>
   );
 }
-export default function MpesaHistory() {
+export default function MpesaHistory({ tracking }) {
   const [page, go] = useState(1);
-  const [id, select] = useState("");
-  const q = useSchool("finance/mpesa?page=" + page + "&limit=25", null, !id);
+  const [id, select] = useState(tracking?.requestId || "");
+  const q = useSchool(
+    "finance/mpesa?page=" +
+      page +
+      "&limit=25" +
+      (tracking ? "&invoice_id=" + encodeURIComponent(tracking.invoice.id) : ""),
+    null,
+    !id,
+  );
   if (id) return <RequestDetails id={id} back={() => select("")} />;
   return (
     <Panel
@@ -151,16 +173,18 @@ export default function MpesaHistory() {
         Start a prompt from an outstanding invoice under Student account. Review each request here before
         crediting the ledger.
       </p>
-      <form
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          select(new FormData(e.currentTarget).get("key").trim());
-        }}
-      >
-        <Field label="Request ID" name="key" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}" />
-        <button className="btn-secondary">Find request</button>
-      </form>
+      {!tracking && (
+        <form
+          className="flex flex-wrap items-end gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            select(new FormData(e.currentTarget).get("key").trim());
+          }}
+        >
+          <Field label="Request ID" name="key" pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}" />
+          <button className="btn-secondary">Find request</button>
+        </form>
+      )}
       <Load query={q}>
         {(data) => (
           <>
@@ -169,7 +193,11 @@ export default function MpesaHistory() {
               columns={{
                 "Requested (Nairobi)": (r) => dateTime(r.created_at),
                 Amount: (r) => money(r.amount),
-                Status: (r) => r.status,
+                Status: (r) => (
+                  <span className="finance-status" data-state={r.status}>
+                    {r.status}
+                  </span>
+                ),
                 Receipt: (r) => r.receipt,
                 Request: (r) => (
                   <button className="text-blue-700 underline" onClick={() => select(r.id)}>
